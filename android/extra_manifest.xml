@@ -8,4 +8,14 @@
         <action android:name="android.intent.action.TTS_SERVICE" />
     </intent>
     <package android:name="com.whatsapp" />
+    <!-- Ver las apps del menú del teléfono para poder abrirlas cuando el usuario lo pide. -->
+    <intent>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+    </intent>
+    <!-- Abrir la Play Store para buscar una app que no está instalada. -->
+    <intent>
+        <action android:name="android.intent.action.VIEW" />
+        <data android:scheme="market" />
+    </intent>
 </queries>

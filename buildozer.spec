@@ -5,7 +5,7 @@ package.domain = org.nova
 source.dir = .
 source.include_exts = py,kv,png,jpg,ttf,otf,json
 source.exclude_dirs = tests, bin, .buildozer, docs, backend, android, tools, .github
-version = 0.4.1
+version = 0.5.0
 
 # Python 3.14 es la versión por defecto de python-for-android v2026.05.09.
 # Kivy 2.3.2 es la primera versión de Kivy que soporta Python 3.14.

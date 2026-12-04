@@ -19,6 +19,13 @@ CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS chat_log (
+    id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    role TEXT NOT NULL,
+    text TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT '',
+    at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
 CREATE TABLE IF NOT EXISTS tutorial_progress (
     step       INTEGER PRIMARY KEY,
     completed  INTEGER NOT NULL DEFAULT 0,
@@ -98,6 +105,30 @@ class Storage:
                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 (key, payload),
             )
+
+    # --- historial de chat compartido (app y burbuja) -----------------------
+    def append_chat(self, role: str, text: str, kind: str = "") -> None:
+        with self._lock, self._connect() as conn:
+            conn.execute("INSERT INTO chat_log(role, text, kind) VALUES(?, ?, ?)", (role, text, kind))
+            # Solo se conservan los últimos 200 mensajes.
+            conn.execute("DELETE FROM chat_log WHERE id <= (SELECT MAX(id) FROM chat_log) - 200")
+
+    def chat_history(self, limit: int = 60) -> list[tuple[str, str, str]]:
+        """Últimos mensajes (más antiguos primero): (rol, texto, tipo)."""
+        with self._lock, self._connect() as conn:
+            rows = conn.execute("SELECT role, text, kind FROM chat_log ORDER BY id DESC LIMIT ?",
+                                (limit,)).fetchall()
+        return [tuple(r) for r in reversed(rows)]
+
+    def chat_revision(self) -> tuple[int, int]:
+        """Cambia cada vez que se agrega o se borra un mensaje (para refrescar la otra vista)."""
+        with self._lock, self._connect() as conn:
+            row = conn.execute("SELECT COALESCE(MAX(id), 0), COUNT(*) FROM chat_log").fetchone()
+        return int(row[0]), int(row[1])
+
+    def clear_chat(self) -> None:
+        with self._lock, self._connect() as conn:
+            conn.execute("DELETE FROM chat_log")
 
     # --- tutorial ----------------------------------------------------------
     def mark_step(self, step: int, completed: bool = True) -> None:

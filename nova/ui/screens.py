@@ -142,6 +142,22 @@ def message_row(text: str, from_user: bool, max_w: float, kind: ReplyKind | None
     return row
 
 
+def stop_voice_row(on_tap) -> AnchorLayout:
+    """Botón pequeño «■ Detener voz» debajo del mensaje que NOVA está leyendo."""
+    app = App.get_running_app()
+    row = AnchorLayout(anchor_x="left", size_hint_y=None, height=dp(34), padding=(dp(6), dp(2), 0, dp(2)))
+    btn = Button(text="■  Detener voz", font_name=app.font_medium, font_size=sp(13), size_hint=(None, None),
+                 size=(dp(118), dp(28)), color=(1, 1, 1, 0.82), background_normal="", background_down="",
+                 background_color=(0, 0, 0, 0))
+    with btn.canvas.before:
+        Color(1, 1, 1, 0.10)
+        rr = RoundedRectangle(pos=btn.pos, size=btn.size, radius=[dp(14)])
+    btn.bind(pos=lambda _w, v: setattr(rr, "pos", v), size=lambda _w, v: setattr(rr, "size", v))
+    btn.bind(on_release=lambda _b: on_tap())
+    row.add_widget(btn)
+    return row
+
+
 def action_row(proposal: ActionProposal, on_choice) -> BoxLayout:
     """Botones grandes «Sí, abrir…» / «No, gracias»."""
     app = App.get_running_app()
@@ -169,6 +185,10 @@ class ChatController:
         self.bar = bar
         self.assistant = assistant or self.app.assistant
         self.on_busy = on_busy
+        self.waiting = False  # esperando respuesta: no se repinta el historial
+        self.shown_revision = None
+        self._stop_row = None
+        self._stop_check = None
 
     @property
     def max_width(self) -> float:
@@ -183,6 +203,20 @@ class ChatController:
         self.messages.add_widget(message_row(text, from_user, self.max_width, kind))
         self._scroll_down()
 
+    def load_history(self) -> bool:
+        """Pinta la conversación compartida (lo que se habló aquí o en la burbuja)."""
+        items = self.assistant.history()
+        self._remove_stop_button()
+        self.messages.clear_widgets()
+        for role, text, kind in items:
+            try:
+                rk = ReplyKind(kind) if kind else None
+            except ValueError:
+                rk = None
+            self.messages.add_widget(message_row(text, role == "user", self.max_width, rk))
+        self._scroll_down()
+        return bool(items)
+
     def _scroll_down(self) -> None:
         if self.scroll is not None:
             Clock.schedule_once(lambda _dt: setattr(self.scroll, "scroll_y", 0), 0.05)
@@ -190,10 +224,13 @@ class ChatController:
     def send(self, text: str) -> None:
         self.add(redact(text)[0], from_user=True)  # en pantalla tampoco queda el secreto
         self.on_busy(True)
+        self.waiting = True
         self.app.ask_async(self.assistant, text, self.show_reply)
 
     def show_reply(self, reply: Reply) -> None:
         self.on_busy(False)
+        self.waiting = False
+        self.shown_revision = self.assistant.revision()
         if reply.execute is not None:
             self._execute(reply.execute)
             return
@@ -201,20 +238,52 @@ class ChatController:
         if reply.action is not None:
             self.messages.add_widget(action_row(reply.action, self._choice))
             self._scroll_down()
-        self.app.speak(reply, self.assistant)
+        self._remove_stop_button()
+        if self.app.speak(reply, self.assistant):
+            self._stop_row = stop_voice_row(self.stop_voice)
+            self.messages.add_widget(self._stop_row)
+            self._scroll_down()
+            # Se quita solo cuando NOVA termina de hablar (se da un margen para que empiece).
+            self._stop_check = Clock.schedule_interval(self._check_speaking, 0.5)
+            self._stop_grace = 4
+
+    def _check_speaking(self, _dt) -> None:
+        if self._stop_grace > 0:
+            self._stop_grace -= 1
+            return
+        if not self.app.voice.speaking:
+            self._remove_stop_button()
+
+    def stop_voice(self) -> None:
+        self.app.voice.stop_speaking()
+        self._remove_stop_button()
+
+    def _remove_stop_button(self) -> None:
+        if self._stop_check is not None:
+            self._stop_check.cancel()
+            self._stop_check = None
+        if self._stop_row is not None:
+            if self._stop_row.parent is not None:
+                self._stop_row.parent.remove_widget(self._stop_row)
+            self._stop_row = None
 
     def _choice(self, row, proposal: ActionProposal, accepted: bool) -> None:
         self.messages.remove_widget(row)
         self.assistant.cancel_pending_action()
-        self.add(proposal.label if accepted else "No, gracias", from_user=True)
+        label = proposal.label if accepted else "No, gracias"
+        self.add(label, from_user=True)
+        self.assistant.record("user", label)
         if accepted:
             self._execute(proposal)
         else:
-            self.show_reply(Reply("Está bien, no lo abro. Seguimos cuando quieras.", ReplyKind.EXPLANATION))
+            decline = Reply("Está bien, no lo abro. Seguimos cuando quieras.", ReplyKind.EXPLANATION)
+            self.assistant.record("assistant", decline.text, decline.kind.value)
+            self.show_reply(decline)
+        self.shown_revision = self.assistant.revision()
 
     def _execute(self, proposal: ActionProposal) -> None:
         ok = android.run_action(proposal.action_id)
-        self.show_reply(self.assistant.action_result(proposal.action_id, ok))
+        self.show_reply(self.assistant.action_result(proposal.action_id, ok, proposal.label))
 
     # --- voz -----------------------------------------------------------------
     def mic(self) -> None:
@@ -518,8 +587,33 @@ class HomeScreen(NovaScreen):
 
     def on_kv_post(self, _base) -> None:
         self.chat = ChatController(self.ids.messages, self.ids.scroll, self.ids.bar, on_busy=self.ids.orb.pulse)
+        self._sync_event = None
+
+    def refresh_history(self, *_args) -> None:
+        """Si en la burbuja se habló algo nuevo, aparece también aquí."""
+        if self.chat.waiting:
+            return
+        rev = self.app.assistant.revision()
+        if rev == self.chat.shown_revision:
+            return
+        self.chat.shown_revision = rev
+        self.app.assistant.sync()
+        has_messages = self.chat.load_history()
+        self.chatting = has_messages
+        if has_messages:
+            self.tip = ""
+
+    def on_enter(self, *_args) -> None:
+        if self._sync_event is None:
+            self._sync_event = Clock.schedule_interval(self.refresh_history, 2.0)
+
+    def on_leave(self, *_args) -> None:
+        if self._sync_event is not None:
+            self._sync_event.cancel()
+            self._sync_event = None
 
     def on_pre_enter(self, *_args) -> None:
+        self.refresh_history()
         name = self.app.assistant.prefs.user_name
         self.greeting = f"Hola, {name}" if name else "Hola"
         if not self.tip and self.app.tutorial.has_unfinished():

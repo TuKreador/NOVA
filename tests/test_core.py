@@ -95,7 +95,7 @@ def test_honesty_cannot_send_messages(nova):
 
 def test_no_ai_does_not_invent(nova):
     r = nova.ask("¿Quién ganó el mundial de 1986?")
-    assert r.kind is ReplyKind.CANNOT and "no quiero" in r.text
+    assert r.kind is ReplyKind.CANNOT and "no me corresponde" in r.text
 
 
 def test_preferences_remembered(nova, storage):

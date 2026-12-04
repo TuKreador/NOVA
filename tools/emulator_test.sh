@@ -40,6 +40,14 @@ sleep 1
 adb shell input text "como%sprendo%sla%slinterna"
 adb shell input keyevent 66
 shot 5_respuesta 6
+adb shell input text "abre%schrome"
+adb shell input keyevent 66
+shot 6_abrir_app 5
+# Historial compartido: la conversación de la burbuja debe verse en la app.
+adb shell input keyevent 3
+sleep 2
+adb shell am start -n "$PKG/org.kivy.android.PythonActivity" >/dev/null
+shot 7_historial_en_app 6
 
 # Registros
 adb logcat -d > pruebas/logcat.txt

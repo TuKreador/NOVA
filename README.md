@@ -48,6 +48,25 @@ Corregido en esta revisión:
 dibuja realmente la interfaz y el comportamiento real del sistema. Eso se
 confirma con la primera compilación y la lista de comprobación de abajo.
 
+## Novedades de v0.5.0
+
+- **Ya no confunde instrucciones:** si haces una pregunta nueva justo después de
+  una guía o de unas opciones, NOVA responde la pregunta nueva (antes podía
+  quedarse con el tema anterior, por ejemplo «ubicación» en vez de «foto»). La
+  búsqueda da más peso a las palabras específicas («linterna») que a las
+  generales («prender»). 135 pruebas nuevas cubren frases reales.
+- **Un solo historial:** la app y la burbuja comparten la conversación (se guarda
+  en el teléfono). Una guía empezada en la app sigue en la burbuja, y al revés.
+  «✕» borra la conversación en las dos. Con la memoria apagada, cada vez que
+  abres NOVA empieza una conversación nueva.
+- **Abre cualquier app instalada:** «abre Spotify», «ábreme el face»… Siempre
+  pregunta antes. Si la app no está instalada, ofrece buscarla en la Play Store.
+- **Solo temas del teléfono:** si le preguntas algo que no tiene que ver
+  (recetas, deportes, tareas…), responde que eso no le corresponde.
+- **Botón «■ Detener voz»:** pequeño, debajo del mensaje que NOVA está leyendo,
+  en la app y en la burbuja. Desaparece solo cuando termina de hablar.
+- Tema nuevo: cambiar el fondo de pantalla (65 temas).
+
 ## Novedades de v0.4.0
 
 - **Datos sensibles (§13):** si escribes o dictas una contraseña, NIP, código,

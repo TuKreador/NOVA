@@ -63,7 +63,12 @@ class NovaApp(App):
         self.font_regular, self.font_medium = register_fonts()
         self.storage = Storage()
         self.storage.set("launch_count", int(self.storage.get("launch_count") or 0) + 1)
-        self.assistant = Assistant(self.storage, brand=android.device_brand())
+        if not self.storage.get("memory_enabled") and not self.storage.get("bubble_enabled"):
+            # Memoria apagada: cada vez que abres NOVA empieza una conversación nueva.
+            self.storage.clear_chat()
+            self.storage.set("engine_state", {})
+        self.assistant = Assistant(self.storage, brand=android.device_brand(),
+                                   app_resolver=android.installed_apps if android.IS_ANDROID else None)
         self.tutorial = TutorialProgress(self.storage)
         self.voice = AppVoice()
         self._apply_accent(self.assistant.prefs.accent)
@@ -192,14 +197,17 @@ class NovaApp(App):
 
         threading.Thread(target=work, daemon=True).start()
 
-    def speak(self, reply, assistant: Assistant | None = None) -> None:
+    def speak(self, reply, assistant: Assistant | None = None) -> bool:
+        """Lee la respuesta en voz alta si está activado. True si empezó a hablar."""
         prefs = (assistant or self.assistant).prefs
-        if prefs.voice_replies and reply.text:
+        if prefs.voice_replies and reply.text and self.voice.available:
             self.voice.say(reply.speech, prefs.speech_rate)
+            return True
+        return False
 
     def practice_assistant(self) -> Assistant:
         """Asistente aparte para las prácticas del tutorial (no mezcla conversaciones)."""
-        return Assistant(self.storage, brand=android.device_brand())
+        return Assistant(self.storage, brand=android.device_brand(), shared=False)
 
     # --- preferencias --------------------------------------------------------
     def set_pref(self, key: str, value) -> None:

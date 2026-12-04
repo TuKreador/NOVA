@@ -229,7 +229,20 @@ class ChatWindow:
         self.add_message(redact(value)[0], from_user=True)  # en pantalla tampoco queda el secreto
         self.on_send(value)
 
-    def add_message(self, value: str, from_user: bool, kind: ReplyKind | None = None) -> None:
+    def load_history(self, items: list[tuple[str, str, str]]) -> None:
+        """Pinta la conversación compartida con la app."""
+        self.stop_voice_btn = None
+        self.messages.removeAllViews()
+        self.add_message("¡Hola! Soy NOVA. ¿En qué te puedo ayudar hoy?", from_user=False, animate=False)
+        for role, value, kind in items:
+            try:
+                rk = ReplyKind(kind) if kind else None
+            except ValueError:
+                rk = None
+            self.add_message(value, from_user=(role == "user"), kind=rk, animate=False)
+
+    def add_message(self, value: str, from_user: bool, kind: ReplyKind | None = None,
+                    animate: bool = True) -> None:
         tv = self._label(value, 16, INK)
         tv.setLineSpacing(0.0, 1.18)
         tv.setPadding(self.dp(16), self.dp(11), self.dp(16), self.dp(11))
@@ -246,10 +259,33 @@ class ChatWindow:
         lp.gravity = Gravity.END if from_user else Gravity.START
         lp.setMargins(0, self.dp(5), 0, self.dp(5))
         add_view(self.messages, tv, lp)
-        tv.setAlpha(0.0)
-        tv.setTranslationY(float(self.dp(10)))
-        tv.animate().alpha(1.0).translationY(0.0).setDuration(220).start()
+        if animate:
+            tv.setAlpha(0.0)
+            tv.setTranslationY(float(self.dp(10)))
+            tv.animate().alpha(1.0).translationY(0.0).setDuration(220).start()
         on_ui(lambda: self.scroll.fullScroll(FOCUS_DOWN), delay_ms=60)
+
+    def add_stop_voice(self, on_tap: Callable[[], None]) -> None:
+        """Botón pequeño «■ Detener voz» debajo del mensaje que se está leyendo."""
+        self.remove_stop_voice()
+        btn = self._label("■  Detener voz", 13, hex_color("#FFFFFF", 210), bold=True)
+        btn.setGravity(Gravity.CENTER)
+        btn.setPadding(self.dp(12), 0, self.dp(12), 0)
+        btn.setBackground(rounded(hex_color("#FFFFFF", 26), self.dp(14)))
+        btn.setContentDescription(text("Detener la voz de NOVA"))
+        btn.setOnClickListener(keep(ClickListener(on_tap)))
+        lp = LLParams(WRAP, self.dp(28))
+        lp.gravity = Gravity.START
+        lp.setMargins(self.dp(4), 0, 0, self.dp(6))
+        add_view(self.messages, btn, lp)
+        self.stop_voice_btn = btn
+        on_ui(lambda: self.scroll.fullScroll(FOCUS_DOWN), delay_ms=60)
+
+    def remove_stop_voice(self) -> None:
+        btn = getattr(self, "stop_voice_btn", None)
+        if btn is not None:
+            self.messages.removeView(btn)
+            self.stop_voice_btn = None
 
     def add_action_buttons(self, proposal: ActionProposal) -> None:
         """Botones «Sí, abrir…» / «No, gracias» bajo el mensaje de NOVA."""
@@ -305,6 +341,7 @@ class ChatWindow:
             self.wm.updateViewLayout(self.root, self.params)
 
     def clear(self) -> None:
+        self.stop_voice_btn = None
         self.messages.removeAllViews()
         self.add_message("¡Hola! Soy NOVA. ¿En qué te puedo ayudar hoy?", from_user=False)
 

@@ -27,7 +27,7 @@ from typing import Protocol
 from . import actions
 from .conversation import ActionProposal, Conversation, Reply, ReplyKind
 from .kb_android import KB
-from .knowledge import Entry, concepts
+from .knowledge import GENERIC, Entry, concepts
 from .preferences import Preferences, detect_preference
 from .text import has_any, normalize
 
@@ -38,7 +38,7 @@ class Engine(Protocol):
 
 YES = ("si", "claro", "hazlo", "adelante", "ok", "okey", "abrelo", "abrela", "por favor", "dale", "va", "sale")
 NO = ("no", "mejor no", "no gracias", "todavia no", "despues")
-CANCEL = ("cancelar", "cancela", "salir", "olvidalo", "ya no", "detente", "para", "basta", "dejalo")
+CANCEL = ("cancelar", "cancela", "salir", "olvidalo", "ya no", "detente", "basta", "dejalo", "ya para")
 ALL = ("todo junto", "todos los pasos", "de una vez", "todo de una vez", "dime todo", "completo")
 BACK = ("anterior", "atras", "paso anterior", "regresa", "regresar")
 REPEAT = ("repite", "repitelo", "repitemelo", "otra vez", "de nuevo", "no escuche", "que dijiste")
@@ -62,8 +62,9 @@ COMMON_PROBLEMS = ("lento", "no_carga", "wifi", "datos", "congelado", "espacio",
 
 
 class LocalEngine:
-    def __init__(self, brand: str = "") -> None:
+    def __init__(self, brand: str = "", app_resolver: actions.AppResolver | None = None) -> None:
         self.brand = brand.lower()
+        self.app_resolver = app_resolver  # lista de apps instaladas (solo en Android)
         self.reset()
 
     def reset(self) -> None:
@@ -75,6 +76,38 @@ class LocalEngine:
         self.choices: list[Entry] = []  # «¿te refieres a 1) … o 2) …?»
         self.last_reply = ""
         self.detail_given_at: int | None = None
+        self.app_options: actions.AppList = []  # «encontré varias apps, ¿cuál abro?»
+
+    # --- estado compartido entre la app y la burbuja --------------------------
+    def export_state(self) -> dict:
+        return {
+            "guide": self.guide.entry_id if self.guide else None,
+            "index": self.index,
+            "awaiting": self.awaiting_result.entry_id if self.awaiting_result else None,
+            "pending": [self.pending.action_id, self.pending.label] if self.pending else None,
+            "choices": [e.entry_id for e in self.choices],
+            "last_reply": self.last_reply,
+            "detail_at": self.detail_given_at,
+            "app_options": [list(a) for a in self.app_options],
+        }
+
+    def import_state(self, state: dict | None) -> None:
+        self.reset()
+        if not state:
+            return
+        by_id = KB.by_id
+        self.guide = by_id.get(state.get("guide") or "")
+        self.index = int(state.get("index") or 0)
+        if self.guide is not None and self.index >= len(self.guide.steps):
+            self.guide, self.index = None, 0
+        self.awaiting_result = by_id.get(state.get("awaiting") or "")
+        pending = state.get("pending")
+        if pending:
+            self.pending = ActionProposal(str(pending[0]), str(pending[1]))
+        self.choices = [by_id[i] for i in state.get("choices") or [] if i in by_id]
+        self.last_reply = state.get("last_reply") or ""
+        self.detail_given_at = state.get("detail_at")
+        self.app_options = [(str(a[0]), str(a[1])) for a in state.get("app_options") or []]
 
     # --- utilidades ----------------------------------------------------------
     def _step(self, i: int, prefs: Preferences) -> str:
@@ -121,10 +154,7 @@ class LocalEngine:
     def _pick_choice(self, t: str) -> Entry | None:
         if t in ORDINALS and ORDINALS[t] < len(self.choices):
             return self.choices[ORDINALS[t]]
-        for entry in self.choices:  # «la de la batería»
-            if concepts(t) & set().union(*entry.must):
-                return entry
-        return None
+        return KB.pick(t, self.choices)  # «la de la batería»: solo lo que distingue a una opción
 
     # --- turno ---------------------------------------------------------------
     def respond(self, conversation: Conversation, prefs: Preferences) -> Reply | None:
@@ -136,8 +166,13 @@ class LocalEngine:
     def _respond(self, conversation: Conversation, prefs: Preferences) -> Reply | None:
         original = conversation.last_user_text
         t = normalize(original)
+        # Si la pregunta nombra claramente OTRO tema de la base, ese tema manda:
+        # nunca se reinterpreta como respuesta a la guía, opción o acción anterior.
+        new_topic = KB.find(original).entry
 
         # 1. Confirmación de una acción propuesta.
+        if self.pending is not None and new_topic is not None:
+            self.pending = None
         if self.pending is not None:
             pending, self.pending = self.pending, None
             if has_any(t, YES) and not has_any(t, ("no",)):
@@ -147,12 +182,26 @@ class LocalEngine:
 
         # 2. Respuesta a «¿te refieres a…?».
         if self.choices:
-            chosen = self._pick_choice(t)
+            chosen = new_topic or self._pick_choice(t)
             if chosen is not None:
                 return self.start(chosen, prefs)
             self.choices = []
 
+        # 2b. Respuesta a «encontré varias apps, ¿cuál abro?».
+        if self.app_options:
+            options, self.app_options = self.app_options, []
+            picked = None
+            if t in ORDINALS and ORDINALS[t] < len(options):
+                picked = options[ORDINALS[t]]
+            else:
+                found = actions.find_apps(t, options)
+                picked = found[0] if len(found) == 1 else None
+            if picked is not None:
+                return self._offer_app(*picked)
+
         # 3. Resultado de una guía terminada.
+        if self.awaiting_result is not None and new_topic is not None and new_topic is not self.awaiting_result:
+            self.awaiting_result = None
         if self.awaiting_result is not None:
             guide, self.awaiting_result = self.awaiting_result, None
             if t in ("si", "si pude", "si lo logre", "listo", "ya", "ya quedo", "si se soluciono") or has_any(
@@ -183,9 +232,12 @@ class LocalEngine:
             return Reply(text, ReplyKind.EXPLANATION, changes=changes)
 
         # 5. Órdenes dentro de una guía activa.
+        if self.guide is not None and new_topic is not None and new_topic is not self.guide:
+            self.guide = None
+            return self.start(new_topic, prefs)
         if self.guide is not None:
             g = self.guide
-            if has_any(t, CANCEL):
+            if has_any(t, CANCEL) or t == "para":
                 self.guide = None
                 return Reply("De acuerdo, dejamos esto aquí. ¿Te ayudo con otra cosa?", ReplyKind.EXPLANATION)
             if has_any(t, ALL):
@@ -214,12 +266,17 @@ class LocalEngine:
             if t in ("no",):
                 return Reply(f"Tómate tu tiempo. {g.step_simple(self.index, self.brand)}", ReplyKind.GUIDE)
 
-        # 6. Acciones reales («abre los ajustes de Wi-Fi»).
+        # 6. Acciones reales («abre los ajustes de Wi-Fi», «abre Spotify»).
         action = actions.detect_open_request(t)
         if action is not None:
             self.pending = actions.proposal(action.action_id)
             return Reply(f"Puedo abrir {action.name} por ti. ¿Quieres que lo haga?",
                          ReplyKind.ACTION, action=self.pending)
+        app_name = actions.extract_app_name(t)
+        if app_name and (new_topic is None or has_any(t, ("abre", "abreme", "abrir", "abrirme", "abrela", "abrelo"))):
+            opened = self._open_app_request(app_name, allow_store=new_topic is None)
+            if opened is not None:
+                return opened
 
         # 7. Base de conocimiento.
         match = KB.find(original)
@@ -234,6 +291,9 @@ class LocalEngine:
             return self._ask_choice(match.options, "Quiero darte la respuesta correcta. ¿Cuál de estas necesitas?")
 
         # 8. Ayuda, saludos, cortesía.
+        if has_any(t, ABOUT_NOVA):
+            return Reply("Soy NOVA, tu asistente para el teléfono. Te ayudo a usarlo, a resolver problemas "
+                         "y a abrir tus apps, por escrito o por voz. ¿En qué te ayudo?", ReplyKind.EXPLANATION)
         if has_any(t, HELP):
             return Reply(capabilities_text(), ReplyKind.EXPLANATION)
         if has_any(t, REPEAT) and self.last_reply:
@@ -245,6 +305,32 @@ class LocalEngine:
             return Reply(f"¡Hola{name}! ¿En qué te puedo ayudar hoy?", ReplyKind.EXPLANATION)
 
         return None
+
+    # --- abrir apps instaladas -----------------------------------------------
+    def _offer_app(self, label: str, package: str) -> Reply:
+        self.pending = actions.app_proposal(label, package)
+        return Reply(f"Puedo abrir {label} por ti. ¿Quieres que lo haga?", ReplyKind.ACTION, action=self.pending)
+
+    def _open_app_request(self, name: str, allow_store: bool = True) -> Reply | None:
+        if self.app_resolver is None:
+            return Reply("Para abrir apps necesito estar funcionando en tu teléfono.", ReplyKind.CANNOT)
+        try:
+            installed = self.app_resolver()
+        except Exception:
+            installed = []
+        found = actions.find_apps(name, installed)
+        if len(found) == 1:
+            return self._offer_app(*found[0])
+        if found:
+            self.app_options = found
+            lines = "\n".join(f"{i + 1}. {label}" for i, (label, _p) in enumerate(found))
+            return Reply(f"Encontré varias apps parecidas:\n{lines}\n\n¿Cuál abro? Dime el número.",
+                         ReplyKind.ACTION)
+        if not allow_store:  # «abre la linterna»: no es una app, se guía con la base
+            return None
+        self.pending = actions.store_proposal(name)
+        return Reply(f"No encontré una app llamada «{name}» instalada en tu teléfono. "
+                     "¿Quieres que la busque en la Play Store?", ReplyKind.ACTION, action=self.pending)
 
     def clarify(self, conversation: Conversation) -> Reply | None:
         """Pregunta vaga sobre el teléfono («tengo un problema»): se piden detalles con opciones."""
@@ -273,7 +359,7 @@ def capabilities_text() -> str:
         "• Pantalla y sonido: letra grande, brillo, volumen, silencio.\n"
         "• Problemas: teléfono lento, no carga, se calienta, se congela, sin espacio.\n"
         "• Seguridad: estafas, PIN, teléfono perdido, copia de seguridad.\n\n"
-        "También puedo abrir ajustes por ti si me lo pides: «abre los ajustes de Wi-Fi».\n"
+        "También puedo abrir tus apps o ajustes si me lo pides: «abre Spotify», «abre los ajustes de Wi-Fi».\n"
         "Durante una guía dime «repite», «más sencillo», «no lo encuentro» o «dime todo de una vez»."
     )
 
@@ -328,14 +414,39 @@ class BackendEngine:
 
 
 NO_AI_TEXT = (
-    "Todavía no tengo inteligencia artificial conectada para responder eso, y no quiero "
-    "inventarte una respuesta.\n\n" + capabilities_text()
+    "Esa todavía no la tengo en mis guías y no quiero inventarte una respuesta.\n\n" + capabilities_text()
 )
+
+OFF_TOPIC_TEXT = (
+    "Eso no me corresponde. Soy NOVA y solo te ayudo con tu teléfono: usarlo, configurarlo, "
+    "resolver problemas y abrir tus apps.\n\n¿Hay algo de tu celular en lo que te pueda ayudar?"
+)
+
+# Palabras que indican que la pregunta sí es sobre el teléfono aunque no esté en la base.
+TECH_WORDS = (
+    "telefono", "celular", "cel", "movil", "android", "samsung", "motorola", "xiaomi", "huawei", "oppo",
+    "app", "apps", "aplicacion", "aplicaciones", "ajustes", "configuracion", "boton", "botones", "icono",
+    "iconos", "tecla", "teclado", "pantalla", "menu", "widget", "chip", "sim", "nova", "burbuja",
+    "spotify", "instagram", "facebook", "tiktok", "youtube", "netflix", "telegram", "gmail", "chrome",
+    "google", "play store", "uber", "didi", "zoom", "messenger", "correo", "contrasena", "cuenta",
+    "descargar", "instalar", "notificacion", "notificaciones", "archivo", "archivos", "pdf", "usb",
+    "cargador", "bateria", "camara", "galeria", "foto", "fotos", "video", "videos", "mensaje", "mensajes",
+    "llamada", "llamadas", "contacto", "contactos", "whatsapp", "wifi", "internet", "datos", "red",
+    "bluetooth", "audifonos", "bocina", "reloj", "tablet", "computadora", "laptop", "tele", "smart",
+)
+ABOUT_NOVA = ("quien eres", "que eres", "como te llamas", "cual es tu nombre", "eres un robot", "eres una ia",
+              "eres humano", "eres persona")
+
+
+def is_phone_related(text: str) -> bool:
+    t = normalize(text)
+    return bool(concepts(text) - GENERIC) or has_any(t, TECH_WORDS)
 
 
 class HybridEngine:
-    def __init__(self, remote: BackendEngine | None = None, brand: str = "") -> None:
-        self.local = LocalEngine(brand)
+    def __init__(self, remote: BackendEngine | None = None, brand: str = "",
+                 app_resolver: actions.AppResolver | None = None) -> None:
+        self.local = LocalEngine(brand, app_resolver)
         self.remote = remote
 
     def respond(self, conversation: Conversation, prefs: Preferences) -> Reply:
@@ -354,11 +465,15 @@ class HybridEngine:
         clarify = self.local.clarify(conversation)
         if clarify is not None:
             return clarify
+        if not is_phone_related(conversation.last_user_text):
+            # Sin IA no se adivina: lo que no es del teléfono no le corresponde a NOVA.
+            return Reply(OFF_TOPIC_TEXT, ReplyKind.CANNOT)
         reminder = self.local.reminder(prefs)
         if reminder is not None:
             return reminder
         return Reply(NO_AI_TEXT, ReplyKind.CANNOT)
 
 
-def build_engine(backend_url: str = "", token: str = "", brand: str = "") -> HybridEngine:
-    return HybridEngine(BackendEngine(backend_url, token) if backend_url else None, brand)
+def build_engine(backend_url: str = "", token: str = "", brand: str = "",
+                 app_resolver: actions.AppResolver | None = None) -> HybridEngine:
+    return HybridEngine(BackendEngine(backend_url, token) if backend_url else None, brand, app_resolver)

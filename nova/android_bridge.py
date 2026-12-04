@@ -129,6 +129,15 @@ def run_action(action_id: str) -> bool:
     return _run(_activity(), action_id)
 
 
+def installed_apps() -> list[tuple[str, str]]:
+    """Apps instaladas que se pueden abrir: [(nombre visible, paquete)]."""
+    if not IS_ANDROID:
+        return []
+    from .droid.device import launcher_apps
+
+    return launcher_apps(_activity())
+
+
 def device_brand() -> str:
     """Marca del teléfono («samsung», «motorola»…) para dar los menús correctos."""
     if not IS_ANDROID:

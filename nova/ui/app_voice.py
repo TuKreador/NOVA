@@ -118,4 +118,13 @@ class AppVoice:
         if self.available and self._speaker is not None:
             self._on_ui(lambda: self._speaker.stop())
 
+    @property
+    def speaking(self) -> bool:
+        if not self.available or self._speaker is None:
+            return False
+        try:
+            return bool(self._speaker.speaking)
+        except Exception:
+            return False
+
     # (say y stop_speaking ya revisan que _speaker exista)

@@ -269,9 +269,12 @@ class Speaker:
 
     @property
     def speaking(self) -> bool:
+        if self._pending:
+            return True  # todavía preparando la voz: cuenta como «hablando»
         return self.ready and bool(self._tts.isSpeaking())
 
     def stop(self) -> None:
+        self._pending = None
         if self.ready:
             self._tts.stop()
 

@@ -3,7 +3,9 @@ os.environ["ANDROID_PRIVATE"]=tempfile.mkdtemp()
 from unittest.mock import MagicMock
 import jnius
 import nova.overlay.jni as jni
-def now(fn, delay_ms=0): fn()
+def now(fn, delay_ms=0):
+    if delay_ms < 500:  # los temporizadores (voz, animaciones) no se simulan
+        fn()
 jni.on_ui = now
 import nova.overlay.chat_window as cw; cw.on_ui = now
 import nova.droid.voice as voice; voice.on_ui = lambda fn, delay_ms=0: None  # no dispara el límite de 20 s

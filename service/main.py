@@ -23,7 +23,7 @@ from nova.core.assistant import Assistant  # noqa: E402
 from nova.core.conversation import ActionProposal, Reply, ReplyKind  # noqa: E402
 from nova.core.privacy import redact  # noqa: E402
 from nova.core.storage import Storage  # noqa: E402
-from nova.droid.device import run_action  # noqa: E402
+from nova.droid.device import launcher_apps, run_action  # noqa: E402
 from nova.droid.voice import SpeechInput, Speaker  # noqa: E402
 from nova.overlay.bubble import Bubble, BubbleState  # noqa: E402
 from nova.overlay.chat_window import ChatWindow  # noqa: E402
@@ -48,7 +48,8 @@ class BubbleController:
         # ¿Esta burbuja se inició con el tipo «microphone»? (ver android_bridge.start_bubble)
         self.voice_mode = str(self.service.getClass().getName()).endswith("Bubblevoice")
         self.storage = Storage()
-        self.assistant = Assistant(self.storage, brand=str(Build.MANUFACTURER or "").lower())
+        self.assistant = Assistant(self.storage, brand=str(Build.MANUFACTURER or "").lower(),
+                                   app_resolver=lambda: launcher_apps(self.service))
         self.jobs: queue.Queue[str | None] = queue.Queue()
         self.bubble: Bubble | None = None
         self.chat: ChatWindow | None = None
@@ -107,6 +108,7 @@ class BubbleController:
                 break
             on_ui(self._set_busy)
             reply = self.assistant.ask(question)
+            self._shown_revision = self.assistant.revision()  # ya está en pantalla
             on_ui(lambda r=reply: self._show_reply(r))
 
     def _sync_accent(self) -> None:
@@ -118,13 +120,22 @@ class BubbleController:
     # --- burbuja y ventana (hilo principal) ----------------------------------
     def _on_bubble_tap(self) -> None:
         if self.speaker and self.speaker.speaking:
-            self.speaker.stop()  # tocar la burbuja interrumpe la voz
+            self._stop_speaking()  # tocar la burbuja interrumpe la voz
             self.bubble.set_state(BubbleState.IDLE)
             return
         if self.chat.visible:
             self.chat.hide()
         else:
+            self._refresh_history()
             self.chat.show()
+
+    def _refresh_history(self) -> None:
+        """Lo que se habló en la app aparece también en la burbuja (y al revés)."""
+        rev = self.assistant.revision()
+        if rev != getattr(self, "_shown_revision", None):
+            self._shown_revision = rev
+            self.assistant.sync()
+            self.chat.load_history(self.assistant.history())
 
     def _minimize(self) -> None:
         self._stop_voice()
@@ -134,6 +145,7 @@ class BubbleController:
         self._stop_voice()
         self.chat.hide()
         self.assistant.reset()
+        self._shown_revision = self.assistant.revision()
         self.chat.clear()
         self.bubble.set_state(BubbleState.IDLE)
 
@@ -180,14 +192,17 @@ class BubbleController:
     # --- acciones confirmadas ------------------------------------------------
     def _on_action_choice(self, proposal: ActionProposal, accepted: bool) -> None:
         self.assistant.cancel_pending_action()
+        self.assistant.record("user", proposal.label if accepted else "No, gracias")
         if accepted:
             self._execute(proposal)
         else:
-            self._show_reply(Reply("Está bien, no lo abro. Seguimos cuando quieras.", ReplyKind.EXPLANATION))
+            decline = Reply("Está bien, no lo abro. Seguimos cuando quieras.", ReplyKind.EXPLANATION)
+            self.assistant.record("assistant", decline.text, decline.kind.value)
+            self._show_reply(decline)
 
     def _execute(self, proposal: ActionProposal) -> None:
         ok = run_action(self.service, proposal.action_id)
-        result = self.assistant.action_result(proposal.action_id, ok)
+        result = self.assistant.action_result(proposal.action_id, ok, proposal.label)
         if ok:
             self.chat.hide()  # deja ver la pantalla que se abrió; la burbuja sigue ahí
         self._show_reply(result)
@@ -195,9 +210,30 @@ class BubbleController:
     # --- voz -----------------------------------------------------------------
     def _speak(self, reply: Reply) -> None:
         prefs = self.assistant.prefs
+        self.chat.remove_stop_voice()
         if prefs.voice_replies and self.speaker and reply.text:
             self.speaker.set_rate(prefs.speech_rate)
             self.speaker.say(reply.speech)
+            self.chat.add_stop_voice(self._stop_speaking)
+            self._voice_token = getattr(self, "_voice_token", 0) + 1
+            token = self._voice_token
+            on_ui(lambda: self._check_speaking(token), delay_ms=2000)
+
+    def _check_speaking(self, token: int) -> None:
+        """Quita el botón «Detener voz» cuando NOVA termina de hablar."""
+        if token != getattr(self, "_voice_token", 0):
+            return
+        if self.speaker and self.speaker.speaking:
+            on_ui(lambda: self._check_speaking(token), delay_ms=500)
+        else:
+            self.chat.remove_stop_voice()
+
+    def _stop_speaking(self) -> None:
+        if self.speaker:
+            self.speaker.stop()
+        self.chat.remove_stop_voice()
+        if self.bubble.state is BubbleState.RESPONDING:
+            self.bubble.set_state(BubbleState.IDLE)
 
     def _toggle_mic(self) -> None:
         if self.mic.listening:
@@ -217,6 +253,8 @@ class BubbleController:
             self.mic.cancel()
         if self.speaker:
             self.speaker.stop()
+        if self.chat:
+            self.chat.remove_stop_voice()
         if self.chat:
             self.chat.set_listening(False)
 

@@ -103,7 +103,8 @@ PHRASES: dict[str, str] = {
     "olvide": "olvide", "no me acuerdo": "olvide", "no recuerdo": "olvide",
     "en ingles": "idioma", "en espanol": "idioma",
     "luz de la pantalla": "brillo", "tiempo de espera": "apaga", "se apaga la pantalla": "pantalla apaga",
-    "manos libres": "altavoz", "debil visual": "accesibilidad",
+    "manos libres": "altavoz", "fondo de pantalla": "fondo", "imagen de fondo": "fondo",
+    "foto de fondo": "fondo", "debil visual": "accesibilidad",
 }
 
 SYNONYMS: dict[str, tuple[str, ...]] = {
@@ -114,6 +115,7 @@ SYNONYMS: dict[str, tuple[str, ...]] = {
     "llamada": ("llamada", "llamadas", "llamar", "llamo", "marcar", "marco", "telefonear"),
     "contestar": ("contestar", "contesto", "atender", "responder", "colgar", "cuelgo"),
     "altavoz": ("altavoz",),
+    "fondo": ("fondo", "wallpaper", "fondos"),
     "enviar": ("enviar", "envio", "enviarle", "envie", "mandar", "mando", "manda", "mandarle", "mande",
                "compartir", "comparto", "comparte", "pasar", "paso"),
     "telefono": ("telefono", "celular", "cel", "movil", "smartphone", "equipo"),
@@ -142,8 +144,11 @@ SYNONYMS: dict[str, tuple[str, ...]] = {
     "lento": ("lento", "lenta", "tarda", "trabado", "trabada", "alentado"),
     "caliente": ("caliente", "calienta", "calentando", "sobrecalienta"),
     "congelado": ("congelado", "congelada", "congela", "pegado", "trabo"),
-    "reiniciar": ("reiniciar", "reinicio", "reinicia", "reiniciarlo", "apagar", "apago", "apagarlo",
-                  "prender", "encender", "prenderlo"),
+    "reiniciar": ("reiniciar", "reinicio", "reinicia", "reiniciarlo", "reinicie"),
+    # Verbo genérico: «prender la linterna» no es «reiniciar el teléfono».
+    "prender": ("prender", "prendo", "prende", "prenderlo", "prenderla", "encender", "enciendo", "enciende",
+                "encenderlo", "apagar", "apago", "apagarlo", "apagarla", "activar", "activo", "activa",
+                "desactivar", "desactivo"),
     "apaga": ("apaga", "apagando", "apagarse", "oscurece"),
     "tomar": ("tomar", "tomo", "tomarme", "sacar", "saco", "sacarme"),
     "cambiar": ("cambiar", "cambio", "cambia", "modificar", "poner", "pongo"),
@@ -178,7 +183,7 @@ SYNONYMS: dict[str, tuple[str, ...]] = {
     "dictar": ("dictar", "dictado", "hablando"),
     "linterna": ("linterna", "lampara", "foco"),
     "alarma": ("alarma", "alarmas", "despertador", "despertar"),
-    "mapa": ("mapa", "mapas", "maps", "ruta", "direccion", "llegar"),
+    "mapa": ("mapa", "mapas", "maps", "ruta", "direccion", "llegar", "llego", "ubicar"),
     "buscar": ("buscar", "busco", "googlear", "investigar"),
     "tele": ("tele", "tv", "television", "televisor", "chromecast"),
     "idioma": ("idioma", "lenguaje", "ingles", "espanol"),
@@ -222,6 +227,13 @@ def concepts(text: str) -> set[str]:
     return found
 
 
+# Verbos o ideas muy generales: por sí solos no bastan para elegir un tema
+# («tomo medicina» no es «tomar fotos»; «cambiar» no dice qué cambiar).
+GENERIC = frozenset({"tomar", "enviar", "cambiar", "prender", "guardar", "conectar", "buscar", "borrar",
+                     "instalar", "desinstalar", "actualizar", "pregunta", "significa", "rapido", "lleno",
+                     "grande", "chica", "falla"})
+
+
 @dataclass
 class Match:
     entry: Entry | None = None
@@ -232,31 +244,56 @@ class KnowledgeBase:
     def __init__(self, entries: tuple[Entry, ...]) -> None:
         self.entries = entries
         self.by_id = {e.entry_id: e for e in entries}
+        # Peso de cada concepto: los que aparecen en pocos temas («linterna») pesan
+        # más que los genéricos («enviar», «prender»). Así no se confunden temas.
+        import math
+
+        df: dict[str, int] = {}
+        for e in entries:
+            for c in set(e.extra).union(*e.must):
+                df[c] = df.get(c, 0) + 1
+        n = len(entries)
+        self.weight = {c: 1.0 + math.log(n / k) for c, k in df.items()}
 
     def _score(self, entry: Entry, found: set[str]) -> tuple[int, int]:
         groups_hit = sum(1 for g in entry.must if found.intersection(g))
         extra_hit = len(found.intersection(entry.extra))
         return groups_hit, extra_hit
 
+    def _fit(self, entry: Entry, found: set[str]) -> float:
+        """Qué tan bien explica este tema la pregunta (conceptos raros pesan más)."""
+        vocabulary = set(entry.extra).union(*entry.must)
+        must_words = set().union(*entry.must)
+        score = 0.0
+        for c in found:
+            w = self.weight.get(c, 1.0)
+            if c in must_words:
+                score += 2.0 * w
+            elif c in vocabulary:
+                score += 1.0 * w
+            else:
+                score -= 0.6 * w  # la pregunta habla de algo que este tema no cubre
+        return score
+
     def find(self, text: str) -> Match:
         found = concepts(text)
         if not found:
             return Match()
-        full: list[tuple[int, Entry]] = []
+        full: list[tuple[float, Entry]] = []
         partial: list[tuple[float, Entry]] = []
         for entry in self.entries:
-            groups_hit, extra_hit = self._score(entry, found)
-            if groups_hit == len(entry.must):
-                # Desempate: cuántos conceptos de la pregunta explica este tema.
-                vocabulary = set(entry.extra).union(*entry.must)
-                covered = len(found & vocabulary)
-                full.append((10 * len(entry.must) + 3 * extra_hit + 2 * covered, entry))
-            elif groups_hit and (groups_hit + extra_hit) >= 2:
-                partial.append((groups_hit / len(entry.must) + 0.2 * extra_hit, entry))
+            groups_hit, _extra_hit = self._score(entry, found)
+            vocabulary = set(entry.extra).union(*entry.must)
+            distinct = len(found & vocabulary)
+            specific = (found & vocabulary) - GENERIC
+            if groups_hit == len(entry.must) and specific:
+                full.append((self._fit(entry, found), entry))
+            elif groups_hit and distinct >= 2 and specific and found.intersection(entry.must[0]):
+                partial.append((self._fit(entry, found), entry))
         if full:
             full.sort(key=lambda x: -x[0])
-            best_score = full[0][0]
-            tied = [e for s, e in full if s == best_score]
+            best = full[0][0]
+            tied = [e for s, e in full if best - s < 0.5]
             if len(tied) == 1:
                 return Match(entry=tied[0])
             return Match(options=tied[:3])
@@ -264,6 +301,20 @@ class KnowledgeBase:
             partial.sort(key=lambda x: -x[0])
             return Match(options=[e for _s, e in partial[:3]])
         return Match()
+
+    def pick(self, text: str, options: list[Entry]) -> Entry | None:
+        """Elige entre opciones ya mostradas solo por lo que las DISTINGUE."""
+        found = concepts(text)
+        if not found or not options:
+            return None
+        shared = set.intersection(*(set(e.extra).union(*e.must) for e in options))
+        distinctive = found - shared
+        if not distinctive:
+            return None
+        hits = [e for e in options if distinctive & (set(e.extra).union(*e.must))]
+        if len(hits) == 1:
+            return hits[0]
+        return None
 
     def topics(self, category: str | None = None) -> list[Entry]:
         return [e for e in self.entries if category is None or e.category == category]
