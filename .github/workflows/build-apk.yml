@@ -66,6 +66,8 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
+            ~/.gradle/caches
+            ~/.gradle/wrapper
           key: buildozer-${{ matrix.arch }}-${{ hashFiles('buildozer.spec') }}
 
       - name: Compilar APK

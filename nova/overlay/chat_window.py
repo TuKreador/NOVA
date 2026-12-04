@@ -218,7 +218,8 @@ class ChatWindow:
 
     # --- comportamiento ------------------------------------------------------
     def _submit(self) -> None:
-        value = str(self.input.getText().toString()).strip()
+        raw = self.input.getText()  # pyjnius ya puede devolverlo como str
+        value = (raw if isinstance(raw, str) else str(raw.toString())).strip()
         if not value:
             return
         self.input.setText(text(""))
