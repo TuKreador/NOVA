@@ -40,10 +40,15 @@ sleep 1
 adb shell input text "como%sprendo%sla%slinterna"
 adb shell input keyevent 66
 shot 5_respuesta 6
+# Con el teclado abierto la ventana sube: la barra queda a ~54 % de la altura.
+adb shell input tap $(( W * 40 / 100 )) $(( H * 54 / 100 ))
+sleep 1
 adb shell input text "abre%schrome"
 adb shell input keyevent 66
 shot 6_abrir_app 5
-# Historial compartido: la conversación de la burbuja debe verse en la app.
+# Historial compartido: se minimiza el chat («–») y se abre la app.
+adb shell input tap $(( W * 725 / 1000 )) $(( H * 975 / 10000 ))
+sleep 2
 adb shell input keyevent 3
 sleep 2
 adb shell am start -n "$PKG/org.kivy.android.PythonActivity" >/dev/null
