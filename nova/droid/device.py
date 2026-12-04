@@ -36,11 +36,13 @@ def launcher_apps(context) -> list[tuple[str, str]]:
         package = str(info.activityInfo.packageName)
         if package == own:
             continue
-        label = str(info.loadLabel(pm).toString()).strip()
+        raw = info.loadLabel(pm)  # pyjnius puede devolver str o CharSequence
+        label = (raw if isinstance(raw, str) else str(raw.toString())).strip()
         if label and package not in found.values():
             found[label] = package
     apps = sorted(found.items())
     _apps_cache = (now, apps)
+    print(f"[NOVA] apps instaladas: {len(apps)}")
     return apps
 
 

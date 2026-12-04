@@ -316,7 +316,8 @@ class LocalEngine:
             return Reply("Para abrir apps necesito estar funcionando en tu teléfono.", ReplyKind.CANNOT)
         try:
             installed = self.app_resolver()
-        except Exception:
+        except Exception as exc:  # se registra para poder diagnosticarlo en el teléfono
+            print(f"[NOVA] no pude leer las apps instaladas: {exc!r}")
             installed = []
         found = actions.find_apps(name, installed)
         if len(found) == 1:

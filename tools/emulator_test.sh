@@ -62,6 +62,8 @@ echo "===== PROCESOS DE NOVA ====="; cat pruebas/procesos.txt
 echo "===== ERRORES DE PYTHON ====="; grep -A25 "Traceback" pruebas/python.txt | head -150
 grep -q "Traceback" pruebas/python.txt && echo "PYTHON REPORTÓ UN ERROR" >> pruebas/fallas.txt
 grep -q "burbuja visible" pruebas/python.txt || echo "LA BURBUJA NO SE MOSTRÓ" >> pruebas/fallas.txt
+grep -q "no pude leer las apps" pruebas/python.txt && echo "NO SE PUDIERON LEER LAS APPS INSTALADAS" >> pruebas/fallas.txt
+grep -q "apps instaladas: [1-9]" pruebas/python.txt || echo "NO SE ENCONTRARON APPS INSTALADAS" >> pruebas/fallas.txt
 echo "===== DIAGNÓSTICO NOVA ====="; grep "\[NOVA\]" pruebas/python.txt
 grep -q "$PKG" pruebas/procesos.txt || echo "LA APP NO ESTÁ CORRIENDO AL FINAL" >> pruebas/fallas.txt
 if [ -s pruebas/fallas.txt ]; then echo "===== FALLAS ====="; cat pruebas/fallas.txt; exit 1; fi
