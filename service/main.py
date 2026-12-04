@@ -1,12 +1,13 @@
 """Servicio de la burbuja de NOVA (proceso propio, en primer plano).
 
+Nota: este archivo NO usa «from __future__ import ...»: python-for-android agrega
+líneas al inicio de los servicios y esa importación dejaría de ser la primera.
+
 python-for-android ejecuta este archivo como servicio declarado en
 buildozer.spec. p4a crea la notificación persistente que Android exige; este
 script agrega la burbuja y la ventana de chat sobre otras apps, escucha por
 voz cuando el usuario toca el micrófono y atiende las preguntas.
 """
-
-from __future__ import annotations
 
 import queue
 import sys
