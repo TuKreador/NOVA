@@ -152,8 +152,11 @@ class ChatWindow:
         dot_lp.setMargins(0, 0, self.dp(10), 0)
         add_view(row, dot, dot_lp)
 
-        add_view(row, self._label("NOVA", 19, INK, bold=True), LLParams(0, WRAP, 1.0))
-        size = self.dp(40)
+        title = self._label("NOVA", 19, INK, bold=True)
+        title.setSingleLine(True)
+        title.setMaxLines(1)
+        add_view(row, title, LLParams(0, WRAP, 1.0))
+        size = self.dp(34)
         for glyph, action, desc in (
             ("?", self.show_help, "Ayuda"),
             ("⤢", self.toggle_expand, "Agrandar o reducir"),
