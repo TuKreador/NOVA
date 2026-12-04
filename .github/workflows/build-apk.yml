@@ -1,0 +1,133 @@
+# Compila el APK de NOVA en los servidores de GitHub (gratis para repos personales)
+# y lo publica como «Release» para descargarlo desde el celular.
+name: Compilar APK de NOVA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pruebas de la lógica (Python 3.14)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: |
+          pip install pytest
+          python -m pytest -q tests
+          bash tools/sim/run_all.sh
+
+      - name: Python para Buildozer
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Dependencias del sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip autoconf automake libtool pkg-config \
+            zlib1g-dev libncurses-dev cmake libffi-dev libssl-dev lld
+          pip install --upgrade buildozer cython setuptools
+
+      - name: Caché de Buildozer (SDK, NDK y compilaciones)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.buildozer
+            .buildozer
+          key: buildozer-${{ hashFiles('buildozer.spec') }}
+
+      - name: Compilar APK
+        run: yes | buildozer -v android debug
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-apk
+          path: bin/*.apk
+
+  emulador:
+    # Instala el APK en un Android virtual, abre NOVA, toma capturas de pantalla y
+    # revisa el registro: falla si Python reporta un error o si la app se cierra.
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nova-apk
+          path: apk
+
+      - name: Habilitar aceleración del emulador (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Probar NOVA en Android 14
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            set -x
+            mkdir -p pruebas
+            adb install -r -g "$(ls apk/*.apk | head -1)"
+            adb shell appops set org.nova.nova SYSTEM_ALERT_WINDOW allow
+            adb logcat -c
+            adb shell am start -n org.nova.nova/org.kivy.android.PythonActivity
+            sleep 35
+            adb exec-out screencap -p > pruebas/1_bienvenida.png
+            adb shell input keyevent KEYCODE_BACK; sleep 3
+            adb exec-out screencap -p > pruebas/2_despues_de_atras.png
+            adb logcat -d > pruebas/logcat.txt
+            adb shell pidof org.nova.nova > pruebas/pid.txt || echo "LA APP SE CERRÓ" > pruebas/pid.txt
+            grep -nE "Traceback|Error|Exception" pruebas/logcat.txt | grep -iE "python|kivy|nova" > pruebas/errores.txt || true
+            cat pruebas/pid.txt pruebas/errores.txt
+            ! grep -q "LA APP SE CERRÓ" pruebas/pid.txt
+            ! grep -q "Traceback" pruebas/errores.txt
+
+      - name: Guardar capturas y registro
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pruebas-emulador
+          path: pruebas/
+
+  publicar:
+    # Solo se publica si el APK pasó la prueba en el emulador.
+    needs: emulador
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nova-apk
+          path: bin
+      - name: Publicar para descargar desde el celular
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK=$(ls bin/*.apk | head -1)
+          cp "$APK" bin/NOVA.apk
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" bin/NOVA.apk \
+            --title "NOVA (prueba ${{ github.run_number }})" \
+            --notes "Descarga NOVA.apk desde el celular. Versión de prueba (debug) que ya pasó la prueba en emulador." \
+            --latest

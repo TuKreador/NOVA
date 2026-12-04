@@ -1,0 +1,751 @@
+#:import dp kivy.metrics.dp
+#:import sp kivy.metrics.sp
+#:import theme nova.ui.theme
+
+# =============================================================================
+#  Componentes reutilizables
+# =============================================================================
+
+<PillButton@ButtonBehavior+Label>:
+    fill: app.accent_button
+    size_hint_y: None
+    height: dp(58)
+    font_name: app.font_medium
+    font_size: sp(18)
+    color: 1, 1, 1, 1
+    halign: "center"
+    valign: "middle"
+    text_size: self.width - dp(24), None
+    canvas.before:
+        Color:
+            rgba: list(self.fill[:3]) + [self.fill[3] * (0.75 if self.state == "down" else 1)]
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [self.height / 2]
+
+<GhostButton@PillButton>:
+    fill: 1, 1, 1, 0.08
+    font_name: app.font_regular
+    canvas.after:
+        Color:
+            rgba: 1, 1, 1, 0.18
+        Line:
+            width: 1
+            rounded_rectangle: self.x, self.y, self.width, self.height, self.height / 2
+
+<TextLink@ButtonBehavior+Label>:
+    size_hint_y: None
+    height: dp(48)
+    font_name: app.font_regular
+    font_size: sp(16)
+    color: theme.INK_SOFT if self.state == "normal" else theme.INK
+
+<IconButton@ButtonBehavior+Label>:
+    size_hint: None, None
+    size: dp(48), dp(48)
+    font_size: sp(30)
+    color: theme.INK
+    canvas.before:
+        Color:
+            rgba: 1, 1, 1, (0.14 if self.state == "down" else 0.06)
+        Ellipse:
+            pos: self.pos
+            size: self.size
+
+<Heading@Label>:
+    font_name: app.font_medium
+    font_size: sp(28)
+    color: theme.INK
+    halign: "left"
+    text_size: self.width, None
+    size_hint_y: None
+    height: self.texture_size[1]
+
+<Body@Label>:
+    font_name: app.font_regular
+    font_size: sp(17)
+    line_height: 1.2
+    color: theme.INK_SOFT
+    halign: "left"
+    text_size: self.width, None
+    size_hint_y: None
+    height: self.texture_size[1]
+
+<Card@BoxLayout>:
+    orientation: "vertical"
+    size_hint_y: None
+    height: self.minimum_height
+    padding: dp(18)
+    spacing: dp(10)
+    canvas.before:
+        Color:
+            rgba: theme.CARD
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(22)]
+        Color:
+            rgba: theme.CARD_LINE
+        Line:
+            width: 1
+            rounded_rectangle: self.x, self.y, self.width, self.height, dp(22)
+
+<MenuRow@ButtonBehavior+BoxLayout>:
+    title: ""
+    subtitle: ""
+    size_hint_y: None
+    height: dp(84)
+    padding: dp(18), dp(10)
+    spacing: dp(14)
+    canvas.before:
+        Color:
+            rgba: (1, 1, 1, 0.12) if self.state == "down" else theme.CARD
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(22)]
+    Widget:
+        size_hint_x: None
+        width: dp(36)
+        canvas:
+            Color:
+                rgba: list(app.accent_button[:3]) + [0.30]
+            Ellipse:
+                pos: self.center_x - dp(18), self.center_y - dp(18)
+                size: dp(36), dp(36)
+            Color:
+                rgba: 1, 1, 1, 0.9
+            Ellipse:
+                pos: self.center_x - dp(5), self.center_y - dp(5)
+                size: dp(10), dp(10)
+    BoxLayout:
+        orientation: "vertical"
+        Label:
+            text: root.title
+            font_name: app.font_medium
+            font_size: sp(18)
+            color: theme.INK
+            halign: "left"
+            valign: "bottom"
+            text_size: self.size
+        Label:
+            text: root.subtitle
+            font_name: app.font_regular
+            font_size: sp(14)
+            color: theme.INK_SOFT
+            halign: "left"
+            valign: "top"
+            text_size: self.size
+            shorten: True
+    Label:
+        text: "›"
+        font_size: sp(30)
+        size_hint_x: None
+        width: dp(20)
+        color: theme.INK_SOFT
+
+<SwitchRow@BoxLayout>:
+    title: ""
+    subtitle: ""
+    active: False
+    switch: switch
+    size_hint_y: None
+    height: dp(76)
+    spacing: dp(12)
+    BoxLayout:
+        orientation: "vertical"
+        Label:
+            text: root.title
+            font_name: app.font_medium
+            font_size: sp(17)
+            color: theme.INK
+            halign: "left"
+            valign: "bottom"
+            text_size: self.size
+        Label:
+            text: root.subtitle
+            font_name: app.font_regular
+            font_size: sp(14)
+            color: theme.INK_SOFT
+            halign: "left"
+            valign: "top"
+            text_size: self.size
+    NovaSwitch:
+        id: switch
+        active: root.active
+        color_on: app.accent_button
+        pos_hint: {"center_y": 0.5}
+
+<TopBar@BoxLayout>:
+    title: ""
+    size_hint_y: None
+    height: dp(72)
+    padding: dp(12), dp(12), dp(16), dp(12)
+    spacing: dp(8)
+    IconButton:
+        text: "‹"
+        on_release: app.go_back()
+    Label:
+        text: root.title
+        font_name: app.font_medium
+        font_size: sp(21)
+        color: theme.INK
+        halign: "left"
+        valign: "middle"
+        text_size: self.size
+
+<ScrollPage@ScrollView>:
+    do_scroll_x: False
+    bar_width: dp(3)
+    bar_color: 1, 1, 1, 0.25
+    bar_inactive_color: 1, 1, 1, 0.08
+
+<NovaScreen>:
+    GradientBackground:
+        dark: root.dark_background
+        size: root.size
+        pos: 0, 0
+
+# =============================================================================
+#  Bienvenida
+# =============================================================================
+
+<WelcomeScreen>:
+    BoxLayout:
+        orientation: "vertical"
+        padding: dp(28), dp(48), dp(28), dp(32)
+        spacing: dp(16)
+        Widget:
+            size_hint_y: 0.05
+        Orb:
+            id: intro_orb
+            size_hint_y: 0.42
+            colors: app.orb_colors
+        Label:
+            id: intro_title
+            text: "NOVA"
+            font_name: app.font_medium
+            font_size: sp(40)
+            color: theme.INK
+            size_hint_y: None
+            height: dp(52)
+        Body:
+            text: "¡Hola! Soy NOVA, tu nuevo asistente personal. Estoy aquí para ayudarte a utilizar tu teléfono, resolver dudas y aprender cosas nuevas. Te enseñaré cómo puedes comunicarte conmigo."
+            halign: "center"
+            font_size: sp(18)
+        Widget:
+        PillButton:
+            text: "Comenzar tutorial"
+            on_release: root.start_tutorial()
+        TextLink:
+            text: "Omitir por ahora"
+            on_release: root.skip()
+
+# =============================================================================
+#  Tutorial
+# =============================================================================
+
+<TutorialScreen>:
+    BoxLayout:
+        orientation: "vertical"
+        padding: dp(22), dp(18), dp(22), dp(24)
+        spacing: dp(14)
+        BoxLayout:
+            size_hint_y: None
+            height: dp(48)
+            Label:
+                text: "Paso {} de 7".format(root.index + 1)
+                font_name: app.font_regular
+                font_size: sp(15)
+                color: theme.INK_SOFT
+                halign: "left"
+                valign: "middle"
+                text_size: self.size
+            TextLink:
+                text: "Salir"
+                size_hint_x: None
+                width: dp(72)
+                on_release: root.exit_tutorial()
+        ProgressDots:
+            count: 7
+            current: root.index
+            size_hint_y: None
+            height: dp(10)
+        ScrollPage:
+            BoxLayout:
+                orientation: "vertical"
+                size_hint_y: None
+                height: self.minimum_height
+                spacing: dp(16)
+                padding: 0, dp(12)
+                Heading:
+                    text: root.step_title
+                Body:
+                    text: root.step_body
+                BoxLayout:
+                    id: practice
+                    orientation: "vertical"
+                    size_hint_y: None
+                    height: self.minimum_height
+                    spacing: dp(12)
+        BoxLayout:
+            size_hint_y: None
+            height: dp(58)
+            spacing: dp(12)
+            GhostButton:
+                text: "Atrás"
+                size_hint_x: 0.38
+                disabled: root.index == 0
+                opacity: 0.35 if root.index == 0 else 1
+                on_release: root.previous()
+            PillButton:
+                text: "Comenzar a utilizar NOVA" if root.index == 6 else "Siguiente"
+                on_release: root.next()
+
+# =============================================================================
+#  Inicio
+# =============================================================================
+
+<HomeScreen>:
+    GhostButton:
+        text: "Ajustes"
+        font_size: sp(15)
+        size_hint: None, None
+        size: dp(104), dp(44)
+        pos: dp(20), root.height - self.height - dp(28)
+        on_release: app.go("settings")
+
+    BubbleChip:
+        active: app.bubble_active
+        pos: root.width - self.width - dp(20), root.height - self.height - dp(28)
+        on_release: app.toggle_bubble()
+
+    Orb:
+        id: orb
+        colors: app.orb_colors
+        size_hint: None, None
+        size: (root.width * (0.34 if root.chatting else 0.62),) * 2
+        center_x: root.center_x
+        center_y: root.height * (0.80 if root.chatting else 0.66)
+
+    BoxLayout:
+        orientation: "vertical"
+        size_hint: 0.86, None
+        height: dp(150)
+        pos_hint: {"center_x": 0.5}
+        y: root.height * 0.27
+        opacity: 0 if root.chatting else 1
+        spacing: dp(10)
+        Label:
+            text: root.greeting
+            font_name: app.font_regular
+            font_size: sp(17)
+            color: 0.72, 0.76, 0.88, 1
+            size_hint_y: None
+            height: dp(26)
+        Label:
+            text: "¿En qué te puedo\nayudar hoy?"
+            font_name: app.font_medium
+            font_size: sp(36)
+            halign: "center"
+            line_height: 1.05
+            color: theme.INK
+            text_size: self.width, None
+
+    TipLabel:
+        id: tip
+        text: root.tip
+        on_release: root.tip_tapped()
+        opacity: 1 if (root.tip and not root.chatting) else 0
+        font_name: app.font_regular
+        font_size: sp(14)
+        color: 0.85, 0.89, 1, 0.9
+        size_hint: 0.86, None
+        height: dp(44)
+        pos_hint: {"center_x": 0.5}
+        y: dp(28) + dp(64) + dp(14)
+        halign: "center"
+        valign: "middle"
+        text_size: self.size
+
+    ScrollView:
+        id: scroll
+        size_hint: 0.90, None
+        pos_hint: {"center_x": 0.5}
+        y: dp(28) + dp(64) + dp(18)
+        height: root.height * 0.66 - self.y
+        opacity: 1 if root.chatting else 0
+        disabled: not root.chatting
+        do_scroll_x: False
+        bar_width: 0
+        BoxLayout:
+            id: messages
+            orientation: "vertical"
+            size_hint_y: None
+            height: self.minimum_height
+            spacing: dp(10)
+            padding: 0, dp(6)
+
+    ChatBar:
+        id: bar
+        size_hint: 0.90, None
+        height: dp(64)
+        pos_hint: {"center_x": 0.5}
+        y: dp(28)
+        on_send: root.send(args[1])
+        on_mic: root.mic()
+
+<TipLabel@ButtonBehavior+Label>:
+
+<BubbleChip@ButtonBehavior+Label>:
+    active: False
+    size_hint: None, None
+    size: self.texture_size[0] + dp(36), dp(44)
+    font_size: sp(15)
+    font_name: app.font_medium
+    color: 1, 1, 1, 0.92
+    text: ("Burbuja activa" if self.active else "Activar burbuja")
+    canvas.before:
+        Color:
+            rgba: (list(app.accent_button[:3]) + [0.35]) if self.active else (1, 1, 1, 0.10)
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [self.height / 2]
+        Color:
+            rgba: 1, 1, 1, 0.22
+        Line:
+            width: 1
+            rounded_rectangle: self.x, self.y, self.width, self.height, self.height / 2
+
+<ChatBar>:
+    GlassPill:
+        size: root.size
+        pos: root.pos
+    BoxLayout:
+        size: root.size
+        pos: root.pos
+        padding: dp(24), 0, dp(14), 0
+        spacing: dp(10)
+        TextInput:
+            id: ask
+            hint_text: root.hint
+            font_name: app.font_regular
+            font_size: sp(18)
+            multiline: False
+            background_normal: ""
+            background_active: ""
+            background_color: 0, 0, 0, 0
+            foreground_color: 1, 1, 1, 1
+            hint_text_color: 0.88, 0.91, 1, 0.75
+            cursor_color: 0.75, 0.85, 1, 1
+            padding: 0, (self.height - self.line_height) / 2
+            on_text_validate: root.submit()
+        WaveButton:
+            id: wave
+            listening: root.listening
+            size_hint: None, None
+            size: dp(40), dp(40)
+            pos_hint: {"center_y": 0.5}
+            on_release: root.dispatch("on_mic")
+
+# =============================================================================
+#  Configuración
+# =============================================================================
+
+<SettingsScreen>:
+    dark_background: True
+    BoxLayout:
+        orientation: "vertical"
+        TopBar:
+            title: "Configuración"
+        ScrollPage:
+            BoxLayout:
+                orientation: "vertical"
+                size_hint_y: None
+                height: self.minimum_height
+                padding: dp(20), dp(8), dp(20), dp(28)
+                spacing: dp(12)
+                Card:
+                    BoxLayout:
+                        size_hint_y: None
+                        height: dp(64)
+                        spacing: dp(14)
+                        Orb:
+                            colors: app.orb_colors
+                            energy: 0.3
+                            size_hint_x: None
+                            width: dp(64)
+                        BoxLayout:
+                            orientation: "vertical"
+                            Label:
+                                text: "NOVA está " + ("disponible en la burbuja" if app.bubble_active else "solo en esta app")
+                                font_name: app.font_medium
+                                font_size: sp(17)
+                                color: theme.INK
+                                halign: "left"
+                                valign: "bottom"
+                                text_size: self.size
+                            Label:
+                                text: "Toca para " + ("apagar" if app.bubble_active else "activar") + " la burbuja"
+                                font_name: app.font_regular
+                                font_size: sp(14)
+                                color: theme.INK_SOFT
+                                halign: "left"
+                                valign: "top"
+                                text_size: self.size
+                        NovaSwitch:
+                            active: app.bubble_active
+                            color_on: app.accent_button
+                            pos_hint: {"center_y": 0.5}
+                            on_release: app.toggle_bubble()
+                MenuRow:
+                    title: "Personalización"
+                    subtitle: "Tu nombre, apariencia, voz y estilo de explicaciones"
+                    on_release: app.go("personalize")
+                MenuRow:
+                    title: "Ayuda y aprendizaje"
+                    subtitle: "Tutorial, guías y preguntas frecuentes"
+                    on_release: app.go("help")
+                MenuRow:
+                    title: "Privacidad y permisos"
+                    subtitle: "Permisos, memoria y tus datos"
+                    on_release: app.go("privacy")
+                MenuRow:
+                    title: "Acerca de NOVA"
+                    subtitle: "Versión e información"
+                    on_release: app.go("about")
+
+<PersonalizeScreen>:
+    dark_background: True
+    BoxLayout:
+        orientation: "vertical"
+        TopBar:
+            title: "Personalización"
+        ScrollPage:
+            BoxLayout:
+                orientation: "vertical"
+                size_hint_y: None
+                height: self.minimum_height
+                padding: dp(20), dp(8), dp(20), dp(28)
+                spacing: dp(14)
+                Card:
+                    Body:
+                        text: "¿Cómo te llamo?"
+                        color: theme.INK
+                    TextInput:
+                        id: name
+                        hint_text: "Escribe tu nombre"
+                        font_name: app.font_regular
+                        font_size: sp(18)
+                        multiline: False
+                        size_hint_y: None
+                        height: dp(54)
+                        padding: dp(16), dp(15)
+                        background_normal: ""
+                        background_active: ""
+                        background_color: 1, 1, 1, 0.08
+                        foreground_color: 1, 1, 1, 1
+                        hint_text_color: 1, 1, 1, 0.4
+                        cursor_color: 1, 1, 1, 1
+                        on_text_validate: root.save_name(self.text)
+                        on_focus: if not self.focus: root.save_name(self.text)
+                Card:
+                    Body:
+                        text: "Color de NOVA"
+                        color: theme.INK
+                    BoxLayout:
+                        id: accents
+                        size_hint_y: None
+                        height: dp(56)
+                        spacing: dp(10)
+                Card:
+                    Body:
+                        text: "¿Cómo prefieres que te explique?"
+                        color: theme.INK
+                    BoxLayout:
+                        id: levels
+                        size_hint_y: None
+                        height: dp(52)
+                        spacing: dp(8)
+                    SwitchRow:
+                        id: steps
+                        title: "Paso a paso"
+                        subtitle: "Te doy una instrucción y espero a que termines"
+                Card:
+                    SwitchRow:
+                        id: voice
+                        title: "Respuestas habladas"
+                        subtitle: "NOVA lee sus respuestas en voz alta"
+                    Body:
+                        text: "Velocidad de la voz: {:.1f}".format(rate.value)
+                    Slider:
+                        id: rate
+                        min: 0.6
+                        max: 1.6
+                        step: 0.1
+                        size_hint_y: None
+                        height: dp(48)
+                        value_track: True
+                        value_track_color: app.accent_button
+                        on_touch_up: if self.collide_point(*args[1].pos): root.save_rate(self.value)
+                    GhostButton:
+                        text: "Probar la voz"
+                        on_release: root.test_voice()
+                    Body:
+                        text: "El volumen se ajusta con los botones de tu teléfono."
+                        font_size: sp(14)
+
+<HelpScreen>:
+    dark_background: True
+    BoxLayout:
+        orientation: "vertical"
+        TopBar:
+            title: "Ayuda y aprendizaje"
+        ScrollPage:
+            BoxLayout:
+                id: list
+                orientation: "vertical"
+                size_hint_y: None
+                height: self.minimum_height
+                padding: dp(20), dp(8), dp(20), dp(28)
+                spacing: dp(12)
+                PillButton:
+                    text: "Volver a ver el tutorial"
+                    on_release: app.start_tutorial(from_start=True)
+
+<TopicScreen>:
+    dark_background: True
+    BoxLayout:
+        orientation: "vertical"
+        TopBar:
+            title: root.title
+        ScrollPage:
+            BoxLayout:
+                id: content
+                orientation: "vertical"
+                size_hint_y: None
+                height: self.minimum_height
+                padding: dp(22), dp(8), dp(22), dp(28)
+                spacing: dp(16)
+                Body:
+                    text: root.body
+                    color: theme.INK
+                    font_size: sp(18)
+
+<PrivacyScreen>:
+    dark_background: True
+    BoxLayout:
+        orientation: "vertical"
+        TopBar:
+            title: "Privacidad y permisos"
+        ScrollPage:
+            BoxLayout:
+                orientation: "vertical"
+                size_hint_y: None
+                height: self.minimum_height
+                padding: dp(20), dp(8), dp(20), dp(28)
+                spacing: dp(14)
+                Card:
+                    id: perms
+                    Body:
+                        text: "Permisos"
+                        color: theme.INK
+                Card:
+                    SwitchRow:
+                        id: memory
+                        title: "Memoria de preferencias"
+                        subtitle: "Recordar tu nombre y cómo te gusta que te explique"
+                    GhostButton:
+                        text: "Ver lo que NOVA recuerda"
+                        on_release: root.show_memory()
+                    GhostButton:
+                        text: "Borrar lo que NOVA recuerda"
+                        on_release: root.clear_memory()
+                Card:
+                    Body:
+                        text: "Tu privacidad"
+                        color: theme.INK
+                    Body:
+                        text: "• Solo escucho cuando tocas las ondas, máximo 20 segundos.\n• Si otra app usa el micrófono, te aviso y no interrumpo.\n• No guardo grabaciones de tu voz.\n• No veo tu pantalla ni leo tus mensajes.\n• No guardo contraseñas ni datos bancarios.\n• Siempre te pregunto antes de abrir algo en tu teléfono.\n• Tus preferencias se guardan solo en este teléfono."
+                Card:
+                    Body:
+                        text: "Si la burbuja desaparece sola, tu teléfono puede estar cerrándola para ahorrar batería. Puedes excluir a NOVA de la optimización de batería."
+                    GhostButton:
+                        text: "Abrir ajustes de batería"
+                        on_release: root.battery()
+                PillButton:
+                    text: "Detener NOVA por completo"
+                    fill: list(theme.DANGER[:3]) + [0.85]
+                    on_release: root.stop_everything()
+
+<AboutScreen>:
+    dark_background: True
+    BoxLayout:
+        orientation: "vertical"
+        TopBar:
+            title: "Acerca de NOVA"
+        ScrollPage:
+            BoxLayout:
+                orientation: "vertical"
+                size_hint_y: None
+                height: self.minimum_height
+                padding: dp(22), dp(8), dp(22), dp(28)
+                spacing: dp(16)
+                Orb:
+                    colors: app.orb_colors
+                    size_hint_y: None
+                    height: dp(140)
+                Heading:
+                    text: "NOVA"
+                    halign: "center"
+                Body:
+                    text: "Versión " + app.version_text
+                    halign: "center"
+                Body:
+                    text: "NOVA es un asistente personal que te acompaña mientras usas tu teléfono. Su propósito es que cualquier persona, sin importar su experiencia con la tecnología, pueda aprovechar mejor su teléfono con ayuda clara, paciente y amigable."
+                Body:
+                    text: "Hecha con Python 3.14, Kivy y python-for-android."
+                    font_size: sp(14)
+                Card:
+                    Body:
+                        text: "Conexión con la inteligencia artificial"
+                        color: theme.INK
+                    Body:
+                        text: root.status
+                        font_size: sp(14)
+                    TextInput:
+                        id: url
+                        hint_text: "Dirección del servidor (https://…)"
+                        font_name: app.font_regular
+                        font_size: sp(16)
+                        multiline: False
+                        size_hint_y: None
+                        height: dp(52)
+                        padding: dp(14), dp(14)
+                        background_normal: ""
+                        background_active: ""
+                        background_color: 1, 1, 1, 0.08
+                        foreground_color: 1, 1, 1, 1
+                        hint_text_color: 1, 1, 1, 0.4
+                        cursor_color: 1, 1, 1, 1
+                    TextInput:
+                        id: token
+                        hint_text: "Clave de la app (opcional)"
+                        password: True
+                        font_name: app.font_regular
+                        font_size: sp(16)
+                        multiline: False
+                        size_hint_y: None
+                        height: dp(52)
+                        padding: dp(14), dp(14)
+                        background_normal: ""
+                        background_active: ""
+                        background_color: 1, 1, 1, 0.08
+                        foreground_color: 1, 1, 1, 1
+                        hint_text_color: 1, 1, 1, 0.4
+                        cursor_color: 1, 1, 1, 1
+                    GhostButton:
+                        text: "Guardar y probar conexión"
+                        on_release: root.save_backend(url.text, token.text)

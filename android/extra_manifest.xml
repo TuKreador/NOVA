@@ -1,0 +1,11 @@
+<!-- Visibilidad de paquetes (Android 11+): sin esto, NOVA no puede encontrar
+     el reconocimiento de voz, la voz del sistema ni abrir WhatsApp. -->
+<queries>
+    <intent>
+        <action android:name="android.speech.RecognitionService" />
+    </intent>
+    <intent>
+        <action android:name="android.intent.action.TTS_SERVICE" />
+    </intent>
+    <package android:name="com.whatsapp" />
+</queries>
