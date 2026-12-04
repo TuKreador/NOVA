@@ -11,20 +11,26 @@ permissions:
   contents: write
 
 jobs:
-  apk:
+  pruebas:
+    # Lógica de NOVA y simulación de Android con Python 3.14 (job aparte para no
+    # mezclar intérpretes con la compilación del APK).
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-
-      - name: Pruebas de la lógica (Python 3.14)
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
       - run: |
           pip install pytest
           python -m pytest -q tests
           bash tools/sim/run_all.sh
+
+  apk:
+    needs: pruebas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
 
       - name: Python para Buildozer
         uses: actions/setup-python@v5
