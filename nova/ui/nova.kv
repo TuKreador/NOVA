@@ -328,8 +328,10 @@
         colors: app.orb_colors
         size_hint: None, None
         size: (root.width * (0.34 if root.chatting else 0.62),) * 2
-        center_x: root.center_x
-        center_y: root.height * (0.80 if root.chatting else 0.66)
+        # Coordenadas relativas a la pantalla y dependientes del propio tamaño
+        # (con center_x el orbe quedaba corrido medio ancho a la derecha).
+        x: root.width / 2 - self.width / 2
+        y: root.height * (0.80 if root.chatting else 0.66) - self.height / 2
 
     BoxLayout:
         orientation: "vertical"

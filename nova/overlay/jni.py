@@ -20,9 +20,7 @@ JString = autoclass("java.lang.String")
 GradientDrawable = autoclass("android.graphics.drawable.GradientDrawable")
 GradientOrientation = autoclass("android.graphics.drawable.GradientDrawable$Orientation")
 
-_JClass = autoclass("java.lang.Class")
 _JSystem = autoclass("java.lang.System")
-_context_class = None
 _seen: dict[str, set[int]] = {}
 
 _keep: set[object] = set()
@@ -105,23 +103,22 @@ class TouchListener(PythonJavaClass):
 
 
 def new_view(class_name: str, context):
-    """Crea una vista de Android con reflexión de Java: `new LinearLayout(context)`.
+    """Crea una vista de Android (`new Clase(context)`) y verifica que sea un objeto nuevo.
 
-    pyjnius 1.7 con Python 3.14 llegó a devolver el MISMO objeto Java al crear dos
-    vistas de la misma clase desde un callback (la ventana terminaba dentro de sí
-    misma: StackOverflowError). Con reflexión, el objeto lo crea Java directamente.
+    En la primera prueba en emulador, la ventana del chat terminó dentro de sí misma
+    (StackOverflowError), como si dos LinearLayout fueran el mismo objeto Java. Aquí se
+    registra la identidad de cada vista; si se repite, se reintenta y queda en el registro.
     """
-    global _context_class
-    if _context_class is None:
-        _context_class = _JClass.forName("android.content.Context")
-    constructor = _JClass.forName(class_name).getConstructor([_context_class])
-    view = cast(class_name, constructor.newInstance([context]))
-    ident = _JSystem.identityHashCode(view)
+    cls = autoclass(class_name)
     seen = _seen.setdefault(class_name, set())
-    if ident in seen:  # no debería pasar nunca; si pasa, queda en el registro
-        print(f"[NOVA] ALERTA: {class_name} repetido (id {ident})")
-    seen.add(ident)
-    return view
+    for intento in range(3):
+        view = cls(context)
+        ident = _JSystem.identityHashCode(view)
+        if ident not in seen:
+            seen.add(ident)
+            return view
+        print(f"[NOVA] ALERTA: {class_name} repetido (id {ident}), intento {intento + 1}")
+    raise RuntimeError(f"Android devolvió la misma vista {class_name} tres veces")
 
 
 def text(value: str):

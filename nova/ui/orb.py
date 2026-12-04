@@ -80,7 +80,9 @@ class Orb(Widget):
         if not self._reported and self._time > 2:
             self._reported = True
             print(f"[NOVA] orbe: tamaño={tuple(int(v) for v in self._rect.size)} "
-                  f"pos={tuple(int(v) for v in self._rect.pos)} shader_ok={self.canvas.shader.success}")
+                  f"pos={tuple(int(v) for v in self._rect.pos)} widget={tuple(int(v) for v in self.pos)} "
+                  f"ventana={tuple(int(v) for v in self.to_window(*self.pos))} padre={type(self.parent).__name__} "
+                  f"opacidad={self.opacity} shader_ok={self.canvas.shader.success}")
         self.canvas["time"] = float(self._time)
         self.canvas["energy"] = float(self.energy)
         deep, bright, alt = self.colors
