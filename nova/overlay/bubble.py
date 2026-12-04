@@ -195,14 +195,14 @@ class Bubble:
         self._stop_animations()
         grow = 1.18 if state is BubbleState.LISTENING else 1.08
         for prop, values in (("scaleX", [0.92, grow]), ("scaleY", [0.92, grow]), ("alpha", [0.55, 1.0])):
-            a = ObjectAnimator.ofFloat(self.halo, prop, values)
+            a = ObjectAnimator.ofFloat(self.halo, prop, *values)  # varargs: valores separados
             a.setDuration(pulse_ms)
             a.setRepeatCount(ValueAnimator.INFINITE)
             a.setRepeatMode(ValueAnimator.REVERSE)
             a.start()
             self._animators.append(a)
         if state is BubbleState.PROCESSING:
-            spin = ObjectAnimator.ofFloat(self.orb, "rotation", [0.0, 360.0])
+            spin = ObjectAnimator.ofFloat(self.orb, "rotation", 0.0, 360.0)
             spin.setDuration(pulse_ms)
             spin.setRepeatCount(ValueAnimator.INFINITE)
             spin.setInterpolator(LinearInterpolator())
