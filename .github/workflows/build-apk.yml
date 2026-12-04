@@ -115,6 +115,8 @@ jobs:
             adb logcat -d > pruebas/logcat.txt
             adb shell pidof org.nova.nova > pruebas/pid.txt || echo "LA APP SE CERRÓ" > pruebas/pid.txt
             grep -nE "Traceback|Error|Exception" pruebas/logcat.txt | grep -iE "python|kivy|nova" > pruebas/errores.txt || true
+            grep " python " pruebas/logcat.txt | tail -80 > pruebas/python.txt || true
+            echo "===== SALIDA DE PYTHON (últimas 80 líneas) ====="; cat pruebas/python.txt
             cat pruebas/pid.txt pruebas/errores.txt
             ! grep -q "LA APP SE CERRÓ" pruebas/pid.txt
             ! grep -q "Traceback" pruebas/errores.txt

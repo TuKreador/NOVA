@@ -18,7 +18,8 @@
     text_size: self.width - dp(24), None
     canvas.before:
         Color:
-            rgba: list(self.fill[:3]) + [self.fill[3] * (0.75 if self.state == "down" else 1)]
+            # «fill» puede estar vacío un instante al crear el botón: se protege.
+            rgba: (list(self.fill[:3]) + [self.fill[3] * (0.75 if self.state == "down" else 1)]) if self.fill else (0, 0, 0, 0)
         RoundedRectangle:
             pos: self.pos
             size: self.size
