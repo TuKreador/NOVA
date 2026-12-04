@@ -44,10 +44,12 @@ shot 5_respuesta 6
 # Registros
 adb logcat -d > pruebas/logcat.txt
 adb shell ps -A | grep -i nova > pruebas/procesos.txt || true
-grep -E " python " pruebas/logcat.txt > pruebas/python.txt || true
+grep -E " (python|Bubble|Bubblevoice) *:" pruebas/logcat.txt > pruebas/python.txt || true
 echo "===== PROCESOS DE NOVA ====="; cat pruebas/procesos.txt
-echo "===== SALIDA DE PYTHON (últimas 120 líneas) ====="; tail -120 pruebas/python.txt
+echo "===== ERRORES DE PYTHON ====="; grep -A25 "Traceback" pruebas/python.txt | head -150
 grep -q "Traceback" pruebas/python.txt && echo "PYTHON REPORTÓ UN ERROR" >> pruebas/fallas.txt
+grep -q "burbuja visible" pruebas/python.txt || echo "LA BURBUJA NO SE MOSTRÓ" >> pruebas/fallas.txt
+echo "===== DIAGNÓSTICO NOVA ====="; grep "\[NOVA\]" pruebas/python.txt
 grep -q "$PKG" pruebas/procesos.txt || echo "LA APP NO ESTÁ CORRIENDO AL FINAL" >> pruebas/fallas.txt
 if [ -s pruebas/fallas.txt ]; then echo "===== FALLAS ====="; cat pruebas/fallas.txt; exit 1; fi
 echo "Prueba en emulador: OK"

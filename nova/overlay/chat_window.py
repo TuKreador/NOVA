@@ -12,7 +12,7 @@ from jnius import autoclass
 
 from ..core.conversation import ActionProposal, ReplyKind
 from ..core.privacy import redact
-from .jni import ClickListener, EditorActionListener, GradientDrawable, hex_color, keep, on_ui, rounded, text, vertical_gradient
+from .jni import new_view, ClickListener, EditorActionListener, GradientDrawable, hex_color, keep, on_ui, rounded, text, vertical_gradient
 
 LinearLayout = autoclass("android.widget.LinearLayout")
 LLParams = autoclass("android.widget.LinearLayout$LayoutParams")
@@ -27,6 +27,10 @@ Gravity = autoclass("android.view.Gravity")
 DecelerateInterpolator = autoclass("android.view.animation.DecelerateInterpolator")
 
 MATCH, WRAP = -1, -2
+
+
+def _ident(obj) -> int:
+    return autoclass("java.lang.System").identityHashCode(obj)
 SP = 2  # TypedValue.COMPLEX_UNIT_SP
 FOCUS_DOWN = 130
 
@@ -69,21 +73,23 @@ class ChatWindow:
         self.screen_h = metrics.heightPixels
         self.medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
-        self.root = LinearLayout(context)
+        self.root = new_view("android.widget.LinearLayout", context)
         self.root.setOrientation(LinearLayout.VERTICAL)
         self.root.setBackground(rounded(PANEL, self.dp(30), LINE, self.dp(1)))
         self.root.setPadding(self.dp(18), self.dp(14), self.dp(18), self.dp(16))
         self.root.setElevation(float(self.dp(12)))
 
-        self.root.addView(self._header(on_minimize, on_close), LLParams(MATCH, WRAP))
+        header = self._header(on_minimize, on_close)
+        print(f"[NOVA] chat: ventana={_ident(self.root)} encabezado={_ident(header)}")
+        self.root.addView(header, LLParams(MATCH, WRAP))
         self.status = self._label("Lista para ayudarte", 13, INK_SOFT)
         status_lp = LLParams(MATCH, WRAP)
         status_lp.setMargins(0, self.dp(2), 0, self.dp(10))
         self.root.addView(self.status, status_lp)
 
-        self.scroll = ScrollView(context)
+        self.scroll = new_view("android.widget.ScrollView", context)
         self.scroll.setVerticalScrollBarEnabled(False)
-        self.messages = LinearLayout(context)
+        self.messages = new_view("android.widget.LinearLayout", context)
         self.messages.setOrientation(LinearLayout.VERTICAL)
         self.scroll.addView(self.messages, LLParams(MATCH, WRAP))
         self.root.addView(self.scroll, LLParams(MATCH, 0, 1.0))
@@ -113,7 +119,7 @@ class ChatWindow:
         return int(self.screen_h * (0.82 if self.expanded else 0.56))
 
     def _label(self, value: str, size_sp: float, color: int, bold: bool = False):
-        tv = TextView(self.ctx)
+        tv = new_view("android.widget.TextView", self.ctx)
         tv.setText(text(value))
         tv.setTextSize(SP, float(size_sp))
         tv.setTextColor(color)
@@ -130,11 +136,11 @@ class ChatWindow:
         return btn
 
     def _header(self, on_minimize, on_close):
-        row = LinearLayout(self.ctx)
+        row = new_view("android.widget.LinearLayout", self.ctx)
         row.setOrientation(LinearLayout.HORIZONTAL)
         row.setGravity(Gravity.CENTER_VERTICAL)
 
-        dot = View(self.ctx)
+        dot = new_view("android.view.View", self.ctx)
         orb = GradientDrawable()
         orb.setShape(GradientDrawable.OVAL)
         orb.setGradientType(GradientDrawable.RADIAL_GRADIENT)
@@ -160,7 +166,7 @@ class ChatWindow:
         return row
 
     def _input_bar(self, on_mic):
-        bar = LinearLayout(self.ctx)
+        bar = new_view("android.widget.LinearLayout", self.ctx)
         bar.setOrientation(LinearLayout.HORIZONTAL)
         bar.setGravity(Gravity.CENTER_VERTICAL)
         glass = vertical_gradient([hex_color("#FFFFFF", 30), hex_color("#5A8CFF", 70)], self.dp(29))
@@ -168,7 +174,7 @@ class ChatWindow:
         bar.setBackground(glass)
         bar.setPadding(self.dp(20), 0, self.dp(6), 0)
 
-        self.input = EditText(self.ctx)
+        self.input = new_view("android.widget.EditText", self.ctx)
         self.input.setBackground(None)
         self.input.setHint(text("Pregunta lo que quieras…"))
         self.input.setHintTextColor(hex_color("#DDE4FF", 170))
@@ -196,11 +202,11 @@ class ChatWindow:
 
     def _waveform_button(self, on_mic):
         """Icono de ondas de sonido (5 barras), como en la referencia visual."""
-        wave = LinearLayout(self.ctx)
+        wave = new_view("android.widget.LinearLayout", self.ctx)
         wave.setOrientation(LinearLayout.HORIZONTAL)
         wave.setGravity(Gravity.CENTER)
         for h in (10, 18, 26, 16, 10):
-            bar = View(self.ctx)
+            bar = new_view("android.view.View", self.ctx)
             self.wave_bars.append(bar)
             bar.setBackground(rounded(INK, self.dp(2)))
             lp = LLParams(self.dp(3), self.dp(h))
@@ -243,7 +249,7 @@ class ChatWindow:
 
     def add_action_buttons(self, proposal: ActionProposal) -> None:
         """Botones «Sí, abrir…» / «No, gracias» bajo el mensaje de NOVA."""
-        row = LinearLayout(self.ctx)
+        row = new_view("android.widget.LinearLayout", self.ctx)
         row.setOrientation(LinearLayout.HORIZONTAL)
 
         def choose(accepted: bool) -> None:

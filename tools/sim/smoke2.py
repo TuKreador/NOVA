@@ -1,6 +1,5 @@
 import sys, os, tempfile; sys.path.insert(0, "tools/sim"); sys.path.insert(0, ".")
 os.environ["ANDROID_PRIVATE"]=tempfile.mkdtemp()
-from unittest.mock import MagicMock
 import jnius
 import nova.overlay.jni as jni
 def now(fn, delay_ms=0): fn()

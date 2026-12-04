@@ -67,6 +67,7 @@ class Orb(Widget):
             self._rect = Rectangle(pos=self.pos, size=self.size)
         self.bind(pos=self._sync, size=self._sync)
         self._time = 0.0
+        self._reported = False
         self._event = Clock.schedule_interval(self._tick, 1 / 60)
 
     def _sync(self, *_args) -> None:
@@ -76,6 +77,10 @@ class Orb(Widget):
 
     def _tick(self, dt: float) -> None:
         self._time += dt
+        if not self._reported and self._time > 2:
+            self._reported = True
+            print(f"[NOVA] orbe: tamaño={tuple(int(v) for v in self._rect.size)} "
+                  f"pos={tuple(int(v) for v in self._rect.pos)} shader_ok={self.canvas.shader.success}")
         self.canvas["time"] = float(self._time)
         self.canvas["energy"] = float(self.energy)
         deep, bright, alt = self.colors

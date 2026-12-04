@@ -20,6 +20,11 @@ JString = autoclass("java.lang.String")
 GradientDrawable = autoclass("android.graphics.drawable.GradientDrawable")
 GradientOrientation = autoclass("android.graphics.drawable.GradientDrawable$Orientation")
 
+_JClass = autoclass("java.lang.Class")
+_JSystem = autoclass("java.lang.System")
+_context_class = None
+_seen: dict[str, set[int]] = {}
+
 _keep: set[object] = set()
 _main_handler = None
 
@@ -97,6 +102,26 @@ class TouchListener(PythonJavaClass):
     @java_method("(Landroid/view/View;Landroid/view/MotionEvent;)Z")
     def onTouch(self, view, event) -> bool:
         return bool(self.fn(event))
+
+
+def new_view(class_name: str, context):
+    """Crea una vista de Android con reflexión de Java: `new LinearLayout(context)`.
+
+    pyjnius 1.7 con Python 3.14 llegó a devolver el MISMO objeto Java al crear dos
+    vistas de la misma clase desde un callback (la ventana terminaba dentro de sí
+    misma: StackOverflowError). Con reflexión, el objeto lo crea Java directamente.
+    """
+    global _context_class
+    if _context_class is None:
+        _context_class = _JClass.forName("android.content.Context")
+    constructor = _JClass.forName(class_name).getConstructor([_context_class])
+    view = cast(class_name, constructor.newInstance([context]))
+    ident = _JSystem.identityHashCode(view)
+    seen = _seen.setdefault(class_name, set())
+    if ident in seen:  # no debería pasar nunca; si pasa, queda en el registro
+        print(f"[NOVA] ALERTA: {class_name} repetido (id {ident})")
+    seen.add(ident)
+    return view
 
 
 def text(value: str):

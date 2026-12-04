@@ -221,7 +221,8 @@
             size_hint_y: 0.05
         Orb:
             id: intro_orb
-            size_hint_y: 0.42
+            size_hint_y: None
+            height: min(self.width * 0.75, root.height * 0.30)
             colors: app.orb_colors
         Label:
             id: intro_title

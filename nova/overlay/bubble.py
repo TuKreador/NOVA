@@ -13,7 +13,7 @@ from enum import StrEnum
 
 from jnius import autoclass
 
-from .jni import GradientDrawable, TouchListener, hex_color, keep, text
+from .jni import new_view, GradientDrawable, TouchListener, hex_color, keep, text
 
 FrameLayout = autoclass("android.widget.FrameLayout")
 FrameParams = autoclass("android.widget.FrameLayout$LayoutParams")
@@ -75,9 +75,9 @@ class Bubble:
         self.accent_hex = accent_hex
         self._animators: list = []
 
-        self.root = FrameLayout(context)
-        self.halo = View(context)
-        self.orb = View(context)
+        self.root = new_view("android.widget.FrameLayout", context)
+        self.halo = new_view("android.view.View", context)
+        self.orb = new_view("android.view.View", context)
         self.root.addView(self.halo, FrameParams(self.halo_px, self.halo_px, Gravity.CENTER))
         self.root.addView(self.orb, FrameParams(self.orb_px, self.orb_px, Gravity.CENTER))
 
@@ -106,7 +106,7 @@ class Bubble:
     # --- zona para cerrar («arrastra aquí para cerrar») ------------------------
     def _build_close_target(self, context) -> None:
         size = self.dp(64)
-        self.close_view = TextView(context)
+        self.close_view = new_view("android.widget.TextView", context)
         self.close_view.setText(text("✕"))
         self.close_view.setTextSize(2, 24.0)
         self.close_view.setTextColor(hex_color("#FFFFFF"))

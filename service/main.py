@@ -93,6 +93,7 @@ class BubbleController:
         )
         self.speaker = Speaker(self.service)
         self.bubble.show()
+        print(f"[NOVA] burbuja visible (modo {'voz' if self.voice_mode else 'texto'})")
 
     def run_forever(self) -> None:
         """Hilo de Python del servicio: procesa preguntas fuera del hilo de UI."""
