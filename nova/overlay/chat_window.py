@@ -303,13 +303,14 @@ class ChatWindow:
             btn.setGravity(Gravity.CENTER)
             btn.setSingleLine(True)
             btn.setMaxLines(1)
-            btn.setPadding(self.dp(16), 0, self.dp(16), 0)
+            btn.setPadding(self.dp(10), 0, self.dp(10), 0)
             btn.setBackground(rounded(fill, self.dp(22)))
             btn.setOnClickListener(keep(ClickListener(lambda a=accepted: choose(a))))
-            lp = LLParams(WRAP, self.dp(44))
+            btn.setTextSize(SP, 14.0 if len(label) > 16 else 15.0)
+            lp = LLParams(0, self.dp(44), 1.0 if accepted else 0.75)  # se reparten el ancho
             lp.setMargins(0, self.dp(2), self.dp(8), self.dp(6))
             add_view(row, btn, lp)
-        add_view(self.messages, row, LLParams(WRAP, WRAP))
+        add_view(self.messages, row, LLParams(MATCH, WRAP))
         on_ui(lambda: self.scroll.fullScroll(FOCUS_DOWN), delay_ms=60)
 
     def set_listening(self, listening: bool) -> None:
