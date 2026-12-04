@@ -1,0 +1,2 @@
+u0_a192       4724   337   14304276 126432 0                   0 S org.nova.nova
+u0_a192       4794   337   14447676 243028 0                   0 S org.nova.nova:service_Bubblevoice
