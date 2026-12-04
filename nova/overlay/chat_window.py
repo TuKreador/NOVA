@@ -301,7 +301,9 @@ class ChatWindow:
                                       ("No, gracias", False, hex_color("#FFFFFF", 26))):
             btn = self._label(label, 15, INK, bold=True)
             btn.setGravity(Gravity.CENTER)
-            btn.setPadding(self.dp(18), 0, self.dp(18), 0)
+            btn.setSingleLine(True)
+            btn.setMaxLines(1)
+            btn.setPadding(self.dp(16), 0, self.dp(16), 0)
             btn.setBackground(rounded(fill, self.dp(22)))
             btn.setOnClickListener(keep(ClickListener(lambda a=accepted: choose(a))))
             lp = LLParams(WRAP, self.dp(44))
