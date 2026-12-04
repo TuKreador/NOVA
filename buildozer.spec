@@ -33,7 +33,8 @@ android.extra_manifest_xml = ./android/extra_manifest.xml
 # API 26 = Android 8: primera versión con TYPE_APPLICATION_OVERLAY.
 android.api = 36
 android.minapi = 26
-android.archs = arm64-v8a, x86_64
+# Un solo procesador por compilación (ver .github/workflows/build-apk.yml).
+android.archs = arm64-v8a
 android.accept_sdk_license = True
 android.allow_backup = False
 
