@@ -159,7 +159,7 @@ class ChatWindow:
         size = self.dp(34)
         for glyph, action, desc in (
             ("?", self.show_help, "Ayuda"),
-            ("⤢", self.toggle_expand, "Agrandar o reducir"),
+            ("□", self.toggle_expand, "Agrandar o reducir"),
             ("–", on_minimize, "Minimizar"),
             ("✕", on_close, "Cerrar conversación"),
         ):
@@ -179,7 +179,7 @@ class ChatWindow:
 
         self.input = new_view("android.widget.EditText", self.ctx)
         self.input.setBackground(None)
-        self.input.setHint(text("Pregunta lo que quieras…"))
+        self.input.setHint(text("Pregúntame algo…"))
         self.input.setHintTextColor(hex_color("#DDE4FF", 170))
         self.input.setTextColor(INK)
         self.input.setTextSize(SP, 17.0)
@@ -281,8 +281,8 @@ class ChatWindow:
             bar.setBackground(rounded(color, self.dp(2)))
             if not listening:
                 bar.setScaleY(1.0)
-        self.input.setHint(text("Te escucho… toca las ondas para terminar" if listening
-                                else "Pregunta lo que quieras…"))
+        self.input.setHint(text("Te escucho…" if listening
+                                else "Pregúntame algo…"))
 
     def set_level(self, level: float) -> None:
         for bar, factor in zip(self.wave_bars, (0.6, 0.9, 1.0, 0.85, 0.55)):

@@ -136,12 +136,12 @@ HELP_TOPICS: tuple[tuple[str, str, str], ...] = (
      "Si no entiendes algo, pídeme que lo repita o que lo explique más sencillo."),
     ("burbuja", "Cómo utilizar la burbuja flotante",
      "• Tócala para abrir la ventana de NOVA.\n• Arrástrala para moverla; se pega al borde más cercano.\n"
-     "• En la ventana: «?» ayuda, «⤢» agranda, «–» minimiza, «✕» cierra la conversación.\n"
+     "• En la ventana: «?» ayuda, «□» agranda, «–» minimiza, «✕» cierra la conversación.\n"
      "• Para apagarla, arrástrala hasta la «X» que aparece abajo, o toca «Burbuja activa» en la app.\n\n"
      "Mientras la burbuja está encendida verás una notificación de NOVA: Android la pide para "
      "que sepas que NOVA está disponible."),
     ("mensajes", "Cómo enviarme mensajes",
-     "Toca la barra que dice «Pregunta lo que quieras…», escribe y toca la flecha (o «Enviar» en el teclado). "
+     "Toca la barra de texto, escribe y toca la flecha (o «Enviar» en el teclado). "
      "Puedes escribir como hablas, sin preocuparte por la ortografía."),
     ("voz", "Cómo hablar con NOVA",
      "Toca el icono de ondas. Cuando la burbuja brille en azul claro, habla. Al terminar, espera un momento.\n\n"
