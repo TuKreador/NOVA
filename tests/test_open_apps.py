@@ -56,3 +56,10 @@ def test_feature_not_app_goes_to_guide(tmp_path):
     assert "linterna" in a.ask("abre la linterna").text.lower()
     a.reset()
     assert "Google" in a.ask("olvidé mi contraseña y no puedo entrar a gmail").text
+
+
+def test_open_during_guide(tmp_path):
+    a = Assistant(Storage(tmp_path / "d.db"), app_resolver=lambda: APPS + [("Chrome", "com.android.chrome")])
+    a.ask("como prendo la linterna")
+    r = a.ask("abre chrome")
+    assert r.action is not None and r.action.action_id == "app:com.android.chrome"

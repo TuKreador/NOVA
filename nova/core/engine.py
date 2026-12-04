@@ -180,6 +180,13 @@ class LocalEngine:
             if t in NO or has_any(t, ("mejor no", "no gracias")):
                 return Reply("Está bien, no lo abro. Seguimos cuando quieras.", ReplyKind.EXPLANATION)
 
+        # 1b. Órdenes de abrir («abre los ajustes de Wi-Fi», «abre Spotify»): van antes
+        # que cualquier guía u opción pendiente.
+        opened = self._open_request(t, new_topic)
+        if opened is not None:
+            self.choices, self.app_options = [], []
+            return opened
+
         # 2. Respuesta a «¿te refieres a…?».
         if self.choices:
             chosen = new_topic or self._pick_choice(t)
@@ -266,17 +273,6 @@ class LocalEngine:
             if t in ("no",):
                 return Reply(f"Tómate tu tiempo. {g.step_simple(self.index, self.brand)}", ReplyKind.GUIDE)
 
-        # 6. Acciones reales («abre los ajustes de Wi-Fi», «abre Spotify»).
-        action = actions.detect_open_request(t)
-        if action is not None:
-            self.pending = actions.proposal(action.action_id)
-            return Reply(f"Puedo abrir {action.name} por ti. ¿Quieres que lo haga?",
-                         ReplyKind.ACTION, action=self.pending)
-        app_name = actions.extract_app_name(t)
-        if app_name and (new_topic is None or has_any(t, ("abre", "abreme", "abrir", "abrirme", "abrela", "abrelo"))):
-            opened = self._open_app_request(app_name, allow_store=new_topic is None)
-            if opened is not None:
-                return opened
 
         # 7. Base de conocimiento.
         match = KB.find(original)
@@ -307,6 +303,17 @@ class LocalEngine:
         return None
 
     # --- abrir apps instaladas -----------------------------------------------
+    def _open_request(self, t: str, new_topic: Entry | None) -> Reply | None:
+        action = actions.detect_open_request(t)
+        if action is not None:
+            self.pending = actions.proposal(action.action_id)
+            return Reply(f"Puedo abrir {action.name} por ti. ¿Quieres que lo haga?",
+                         ReplyKind.ACTION, action=self.pending)
+        app_name = actions.extract_app_name(t)
+        if app_name and (new_topic is None or has_any(t, ("abre", "abreme", "abrir", "abrirme", "abrela", "abrelo"))):
+            return self._open_app_request(app_name, allow_store=new_topic is None)
+        return None
+
     def _offer_app(self, label: str, package: str) -> Reply:
         self.pending = actions.app_proposal(label, package)
         return Reply(f"Puedo abrir {label} por ti. ¿Quieres que lo haga?", ReplyKind.ACTION, action=self.pending)
