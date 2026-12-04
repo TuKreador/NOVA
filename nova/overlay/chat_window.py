@@ -12,7 +12,7 @@ from jnius import autoclass
 
 from ..core.conversation import ActionProposal, ReplyKind
 from ..core.privacy import redact
-from .jni import new_view, ClickListener, EditorActionListener, GradientDrawable, hex_color, keep, on_ui, rounded, text, vertical_gradient
+from .jni import add_view, new_view, ClickListener, EditorActionListener, GradientDrawable, hex_color, keep, on_ui, rounded, text, vertical_gradient
 
 LinearLayout = autoclass("android.widget.LinearLayout")
 LLParams = autoclass("android.widget.LinearLayout$LayoutParams")
@@ -81,22 +81,22 @@ class ChatWindow:
 
         header = self._header(on_minimize, on_close)
         print(f"[NOVA] chat: ventana={_ident(self.root)} encabezado={_ident(header)}")
-        self.root.addView(header, LLParams(MATCH, WRAP))
+        add_view(self.root, header, LLParams(MATCH, WRAP))
         self.status = self._label("Lista para ayudarte", 13, INK_SOFT)
         status_lp = LLParams(MATCH, WRAP)
         status_lp.setMargins(0, self.dp(2), 0, self.dp(10))
-        self.root.addView(self.status, status_lp)
+        add_view(self.root, self.status, status_lp)
 
         self.scroll = new_view("android.widget.ScrollView", context)
         self.scroll.setVerticalScrollBarEnabled(False)
         self.messages = new_view("android.widget.LinearLayout", context)
         self.messages.setOrientation(LinearLayout.VERTICAL)
-        self.scroll.addView(self.messages, LLParams(MATCH, WRAP))
-        self.root.addView(self.scroll, LLParams(MATCH, 0, 1.0))
+        add_view(self.scroll, self.messages, LLParams(MATCH, WRAP))
+        add_view(self.root, self.scroll, LLParams(MATCH, 0, 1.0))
 
         input_lp = LLParams(MATCH, self.dp(58))
         input_lp.setMargins(0, self.dp(12), 0, 0)
-        self.root.addView(self._input_bar(on_mic), input_lp)
+        add_view(self.root, self._input_bar(on_mic), input_lp)
 
         self.params = WMParams(
             self.screen_w - self.dp(24),
@@ -150,9 +150,9 @@ class ChatWindow:
         dot.setBackground(orb)
         dot_lp = LLParams(self.dp(24), self.dp(24))
         dot_lp.setMargins(0, 0, self.dp(10), 0)
-        row.addView(dot, dot_lp)
+        add_view(row, dot, dot_lp)
 
-        row.addView(self._label("NOVA", 19, INK, bold=True), LLParams(0, WRAP, 1.0))
+        add_view(row, self._label("NOVA", 19, INK, bold=True), LLParams(0, WRAP, 1.0))
         size = self.dp(40)
         for glyph, action, desc in (
             ("?", self.show_help, "Ayuda"),
@@ -162,7 +162,7 @@ class ChatWindow:
         ):
             lp = LLParams(size, size)
             lp.setMargins(self.dp(6), 0, 0, 0)
-            row.addView(self._icon_button(glyph, action, desc), lp)
+            add_view(row, self._icon_button(glyph, action, desc), lp)
         return row
 
     def _input_bar(self, on_mic):
@@ -185,10 +185,10 @@ class ChatWindow:
         self.input.setSingleLine(True)
         self.input.setImeOptions(4)  # EditorInfo.IME_ACTION_SEND
         self.input.setOnEditorActionListener(keep(EditorActionListener(self._submit)))
-        bar.addView(self.input, LLParams(0, WRAP, 1.0))
+        add_view(bar, self.input, LLParams(0, WRAP, 1.0))
 
         self.mic = self._waveform_button(on_mic)
-        bar.addView(self.mic, LLParams(self.dp(44), self.dp(44)))
+        add_view(bar, self.mic, LLParams(self.dp(44), self.dp(44)))
 
         send = self._label("↑", 22, INK, bold=True)
         send.setGravity(Gravity.CENTER)
@@ -197,7 +197,7 @@ class ChatWindow:
         send.setOnClickListener(keep(ClickListener(self._submit)))
         send_lp = LLParams(self.dp(46), self.dp(46))
         send_lp.setMargins(self.dp(4), 0, 0, 0)
-        bar.addView(send, send_lp)
+        add_view(bar, send, send_lp)
         return bar
 
     def _waveform_button(self, on_mic):
@@ -211,7 +211,7 @@ class ChatWindow:
             bar.setBackground(rounded(INK, self.dp(2)))
             lp = LLParams(self.dp(3), self.dp(h))
             lp.setMargins(self.dp(2), 0, self.dp(2), 0)
-            wave.addView(bar, lp)
+            add_view(wave, bar, lp)
         wave.setContentDescription(text("Hablar con NOVA"))
         wave.setOnClickListener(keep(ClickListener(on_mic)))
         return wave
@@ -241,7 +241,7 @@ class ChatWindow:
         lp = LLParams(WRAP, WRAP)
         lp.gravity = Gravity.END if from_user else Gravity.START
         lp.setMargins(0, self.dp(5), 0, self.dp(5))
-        self.messages.addView(tv, lp)
+        add_view(self.messages, tv, lp)
         tv.setAlpha(0.0)
         tv.setTranslationY(float(self.dp(10)))
         tv.animate().alpha(1.0).translationY(0.0).setDuration(220).start()
@@ -266,8 +266,8 @@ class ChatWindow:
             btn.setOnClickListener(keep(ClickListener(lambda a=accepted: choose(a))))
             lp = LLParams(WRAP, self.dp(44))
             lp.setMargins(0, self.dp(2), self.dp(8), self.dp(6))
-            row.addView(btn, lp)
-        self.messages.addView(row, LLParams(WRAP, WRAP))
+            add_view(row, btn, lp)
+        add_view(self.messages, row, LLParams(WRAP, WRAP))
         on_ui(lambda: self.scroll.fullScroll(FOCUS_DOWN), delay_ms=60)
 
     def set_listening(self, listening: bool) -> None:

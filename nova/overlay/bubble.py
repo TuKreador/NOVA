@@ -13,7 +13,7 @@ from enum import StrEnum
 
 from jnius import autoclass
 
-from .jni import new_view, GradientDrawable, TouchListener, hex_color, keep, text
+from .jni import add_view, new_view, GradientDrawable, TouchListener, hex_color, keep, text
 
 FrameLayout = autoclass("android.widget.FrameLayout")
 FrameParams = autoclass("android.widget.FrameLayout$LayoutParams")
@@ -78,8 +78,8 @@ class Bubble:
         self.root = new_view("android.widget.FrameLayout", context)
         self.halo = new_view("android.view.View", context)
         self.orb = new_view("android.view.View", context)
-        self.root.addView(self.halo, FrameParams(self.halo_px, self.halo_px, Gravity.CENTER))
-        self.root.addView(self.orb, FrameParams(self.orb_px, self.orb_px, Gravity.CENTER))
+        add_view(self.root, self.halo, FrameParams(self.halo_px, self.halo_px, Gravity.CENTER))
+        add_view(self.root, self.orb, FrameParams(self.orb_px, self.orb_px, Gravity.CENTER))
 
         self.params = WMParams(
             self.halo_px,

@@ -77,6 +77,7 @@ class Orb(Widget):
 
     def _tick(self, dt: float) -> None:
         self._time += dt
+        self._sync()  # en cada cuadro: el dibujo nunca queda en una posición vieja
         if not self._reported and self._time > 2:
             self._reported = True
             print(f"[NOVA] orbe: tamaño={tuple(int(v) for v in self._rect.size)} "

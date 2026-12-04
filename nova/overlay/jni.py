@@ -102,23 +102,46 @@ class TouchListener(PythonJavaClass):
         return bool(self.fn(event))
 
 
+_all_views: dict[int, str] = {}
+
+
+def ident(obj) -> int:
+    return _JSystem.identityHashCode(obj)
+
+
 def new_view(class_name: str, context):
     """Crea una vista de Android (`new Clase(context)`) y verifica que sea un objeto nuevo.
 
-    En la primera prueba en emulador, la ventana del chat terminó dentro de sí misma
-    (StackOverflowError), como si dos LinearLayout fueran el mismo objeto Java. Aquí se
-    registra la identidad de cada vista; si se repite, se reintenta y queda en el registro.
+    En el emulador, la ventana del chat llegó a quedar dentro de sí misma
+    (StackOverflowError). Se registra la identidad de TODAS las vistas creadas;
+    si una se repite (aunque sea de otra clase), se reintenta y queda en el registro.
     """
     cls = autoclass(class_name)
-    seen = _seen.setdefault(class_name, set())
     for intento in range(3):
         view = cls(context)
-        ident = _JSystem.identityHashCode(view)
-        if ident not in seen:
-            seen.add(ident)
+        key = ident(view)
+        if key not in _all_views:
+            _all_views[key] = class_name
             return view
-        print(f"[NOVA] ALERTA: {class_name} repetido (id {ident}), intento {intento + 1}")
-    raise RuntimeError(f"Android devolvió la misma vista {class_name} tres veces")
+        print(f"[NOVA] ALERTA: nueva {class_name} es la misma que una {_all_views[key]} anterior "
+              f"(id {key}), intento {intento + 1}")
+    raise RuntimeError(f"Android devolvió una vista repetida al crear {class_name}")
+
+
+def add_view(parent, child, params) -> bool:
+    """`parent.addView(child, params)` sin permitir ciclos (una vista dentro de sí misma)."""
+    target, node, depth = ident(child), parent, 0
+    while node is not None and depth < 64:
+        if ident(node) == target:
+            print(f"[NOVA] ALERTA: se evitó un ciclo: {_all_views.get(target, '?')} {target} "
+                  f"es contenedor de {_all_views.get(ident(parent), '?')} {ident(parent)}")
+            return False
+        node = node.getParent()
+        depth += 1
+        if node is not None and not hasattr(node, "getParent"):
+            break
+    parent.addView(child, params)
+    return True
 
 
 def text(value: str):
