@@ -69,6 +69,24 @@ class ClickListener(PythonJavaClass):
         self.fn()
 
 
+class EditorActionListener(PythonJavaClass):
+    """Botón «Enviar» del teclado (o tecla Enter) en un campo de texto."""
+
+    __javainterfaces__ = ["android/widget/TextView$OnEditorActionListener"]
+
+    def __init__(self, fn: Callable[[], None]) -> None:
+        super().__init__()
+        self.fn = fn
+
+    @java_method("(Landroid/widget/TextView;ILandroid/view/KeyEvent;)Z")
+    def onEditorAction(self, view, action_id, event) -> bool:
+        # IME_ACTION_SEND = 4; con teclado físico llega IME_NULL (0) + KeyEvent ENTER (solo ACTION_DOWN = 0).
+        if action_id == 4 or (event is not None and event.getKeyCode() == 66 and event.getAction() == 0):
+            self.fn()
+            return True
+        return event is not None and event.getKeyCode() == 66  # consume el ACTION_UP del Enter
+
+
 class TouchListener(PythonJavaClass):
     __javainterfaces__ = ["android/view/View$OnTouchListener"]
 

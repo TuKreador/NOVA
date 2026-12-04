@@ -12,7 +12,7 @@ from jnius import autoclass
 
 from ..core.conversation import ActionProposal, ReplyKind
 from ..core.privacy import redact
-from .jni import ClickListener, GradientDrawable, hex_color, keep, on_ui, rounded, text, vertical_gradient
+from .jni import ClickListener, EditorActionListener, GradientDrawable, hex_color, keep, on_ui, rounded, text, vertical_gradient
 
 LinearLayout = autoclass("android.widget.LinearLayout")
 LLParams = autoclass("android.widget.LinearLayout$LayoutParams")
@@ -175,6 +175,10 @@ class ChatWindow:
         self.input.setTextColor(INK)
         self.input.setTextSize(SP, 17.0)
         self.input.setMaxLines(3)
+        # Una línea con botón «Enviar» en el teclado: Enter envía el mensaje.
+        self.input.setSingleLine(True)
+        self.input.setImeOptions(4)  # EditorInfo.IME_ACTION_SEND
+        self.input.setOnEditorActionListener(keep(EditorActionListener(self._submit)))
         bar.addView(self.input, LLParams(0, WRAP, 1.0))
 
         self.mic = self._waveform_button(on_mic)

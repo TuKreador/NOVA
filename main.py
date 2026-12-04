@@ -81,7 +81,9 @@ class NovaApp(App):
             self.sm.add_widget(cls(name=name))
         self.home = self.sm.get_screen("home")
 
-        if self.tutorial.should_show_on_launch():
+        if self._self_test():
+            self.sm.current = "home"
+        elif self.tutorial.should_show_on_launch():
             self.sm.current = "welcome"
         else:
             self.sm.current = "home"
@@ -92,6 +94,21 @@ class NovaApp(App):
         if self.bubble_active and android.can_draw_overlays():
             self.storage.set("bubble_mode", android.start_bubble())
         return self.sm
+
+    def _self_test(self) -> bool:
+        """Autoprueba del emulador de GitHub: enciende la burbuja sin tocar la pantalla.
+
+        Solo se activa si existe el archivo «nova_autoprueba» en la carpeta privada de la
+        app, que únicamente se puede crear con `adb run-as` en un APK de prueba (debug).
+        """
+        flag = self.storage.db_path.parent / "nova_autoprueba"
+        if not (android.IS_ANDROID and flag.exists()):
+            return False
+        self.tutorial.skip()
+        if android.can_draw_overlays():
+            self._start_bubble_now()
+        print("[NOVA] autoprueba: burbuja", self.storage.get("bubble_mode"))
+        return True
 
     # --- navegación ----------------------------------------------------------
     def go(self, name: str, remember: bool = True) -> None:

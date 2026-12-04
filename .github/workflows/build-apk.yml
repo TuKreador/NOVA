@@ -78,12 +78,13 @@ jobs:
           path: bin/*.apk
 
   emulador:
-    # Instala el APK en un Android virtual, abre NOVA, toma capturas de pantalla y
-    # revisa el registro: falla si Python reporta un error o si la app se cierra.
+    # Instala el APK en un Android 14 virtual, abre NOVA, enciende la burbuja,
+    # le hace una pregunta y guarda capturas y registros.
     needs: apk
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: nova-apk-x86_64
@@ -101,32 +102,18 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: |
-            set -x
-            mkdir -p pruebas
-            adb install -r -g "$(ls apk/*.apk | head -1)"
-            adb shell appops set org.nova.nova SYSTEM_ALERT_WINDOW allow
-            adb logcat -c
-            adb shell am start -n org.nova.nova/org.kivy.android.PythonActivity
-            sleep 35
-            adb exec-out screencap -p > pruebas/1_bienvenida.png
-            adb shell input keyevent KEYCODE_BACK; sleep 3
-            adb exec-out screencap -p > pruebas/2_despues_de_atras.png
-            adb logcat -d > pruebas/logcat.txt
-            adb shell pidof org.nova.nova > pruebas/pid.txt || echo "LA APP SE CERRÓ" > pruebas/pid.txt
-            grep -nE "Traceback|Error|Exception" pruebas/logcat.txt | grep -iE "python|kivy|nova" > pruebas/errores.txt || true
-            grep " python " pruebas/logcat.txt | tail -80 > pruebas/python.txt || true
-            echo "===== SALIDA DE PYTHON (últimas 80 líneas) ====="; cat pruebas/python.txt
-            cat pruebas/pid.txt pruebas/errores.txt
-            ! grep -q "LA APP SE CERRÓ" pruebas/pid.txt
-            ! grep -q "Traceback" pruebas/errores.txt
+          script: bash tools/emulator_test.sh
 
-      - name: Guardar capturas y registro
+      - name: Guardar capturas en la rama «resultados-emulador»
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pruebas-emulador
-          path: pruebas/
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd pruebas || exit 0
+          git init -q -b resultados
+          git add -A
+          git -c user.name="NOVA CI" -c user.email="ci@nova.local" commit -qm "Emulador, ejecución ${{ github.run_number }}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" resultados:resultados-emulador
 
   publicar:
     # Solo se publica si el APK pasó la prueba en el emulador.
@@ -149,3 +136,8 @@ jobs:
             --title "NOVA (prueba ${{ github.run_number }})" \
             --notes "Descarga NOVA.apk desde el celular. Versión de prueba (debug) que ya pasó la prueba en emulador." \
             --latest
+          # Copia del APK en la rama «apk» (descargable con git).
+          mkdir -p /tmp/apkbranch && cp bin/NOVA.apk /tmp/apkbranch/ && cd /tmp/apkbranch
+          git init -q -b apk && git add NOVA.apk
+          git -c user.name="NOVA CI" -c user.email="ci@nova.local" commit -qm "NOVA.apk, ejecución ${{ github.run_number }}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" apk:apk
